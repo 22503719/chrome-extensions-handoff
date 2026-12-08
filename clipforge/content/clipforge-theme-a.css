@@ -1,0 +1,248 @@
+/* ============================================================================
+   ClipForge Studio — A 版「Aurora Glass」主题层
+   ----------------------------------------------------------------------------
+   纯覆盖层：只改设计 token，不碰任何逻辑与结构。
+     · 圆角压平      4/6/10/14/999px  →  1/2/3/6/2px 体系
+     · 配色收敛      单一青色强调 + 双模式面层
+     · 渐变减量      缩略图 4 套双色渐变 → 纯色
+     · 对比度        三级文字提亮（浅色 5.1:1 / 深色 5.4:1，均过 WCAG 小字门槛）
+     · 排版收紧      间距 token 略收
+
+   ★ 明暗模式：跟随系统，不强制
+     全部颜色值都用 light-dark(浅, 深) 写，由 color-scheme 决定取哪一支。
+     color-scheme 的来源优先级：
+       扩展设置 :root[theme="light"|"dark"]  (0,2,0)  ← 用户显式选择，最高
+       扩展设置 :root[theme="system"]        (0,2,0)  → light dark
+       本主题   html:root                     (0,1,1)  → light dark（兜底 = 跟随系统）
+     因此：默认跟随系统；用户在设置里选浅色/深色则以用户为准。
+
+   ★ 为什么选择器带 html 前缀
+     本扩展的 VDH 框架把 19 个 <style> 注入在 <body> 里（样式后置），
+     主题若用同等特异性放在 </head> 会被后面的规则盖掉。
+     把 <link> 挪到 </body> 前又会造成样式闪烁。
+     故统一抬高一级特异性，做到**与文档顺序无关**：
+       :root                    (0,1,0) → html:root                 (0,1,1)
+       :root[theme="…"]         (0,2,0) → html:root[theme]         (0,2,1)
+       :root[data-cf-theme="…"] (0,2,0) → html:root[data-cf-theme] (0,2,1)
+       #cf-v3                   (1,0,0) → html #cf-v3              (1,0,1)
+     全部改动都是「变量赋值」，变量在使用处解析，不再受选择器优先级博弈影响。
+
+   ★ 为什么不覆盖 --brand
+     扩展原式已按模式分别推导：light-dark(hsl(h s 42%), hsl(h s l))，
+     浅色自动压暗、深色用调色板亮度。所以这里只改调色板色相，
+     让两套模式各自算出正确的品牌色。
+   ============================================================================ */
+
+/* ---------------------------------------------------------------------------
+   ① 明暗基准：兜底为「跟随系统」
+   扩展自身的 :root[theme="…"] 特异性更高，用户显式选择会覆盖这里。
+   --------------------------------------------------------------------------- */
+html:root {
+  color-scheme: light dark;
+}
+
+/* ---------------------------------------------------------------------------
+   ② 共享主题变量
+   popup / sidebar / history / smartnaming / translate / details
+   --------------------------------------------------------------------------- */
+html:root {
+  /* 圆角：压平（原 --cf-radius:10px / -sm:6px / -full:999px） */
+  --cf-radius: 3px;
+  --cf-radius-sm: 2px;
+  --cf-radius-full: 2px;
+
+  /* 强调：A 的青。浅色模式用更深的青，保证浅底上可读 */
+  --cf-accent: light-dark(#0E7490, #22D3EE);
+  --cf-accent-2: light-dark(#7C3AED, #8B5CF6);
+  --cf-accent-soft: light-dark(rgba(14, 116, 144, .12), rgba(34, 211, 238, .14));
+  --cf-accent-ring: light-dark(rgba(14, 116, 144, .28), rgba(34, 211, 238, .30));
+
+  /* 面 / 线 / 文字 */
+  --cf-surface: light-dark(#FFFFFF, #0B1020);
+  --cf-surface-2: light-dark(#F4F6FB, #101627);
+  --cf-ink: light-dark(#0F172A, #EAF0FF);
+  --cf-ink-dim: light-dark(#5A6B85, #7C8AA8);   /* 浅 5.1:1 · 深 5.4:1 */
+  --cf-hairline: light-dark(rgba(15, 23, 42, .10), rgba(255, 255, 255, .10));
+
+  /* 卡片度量：略收紧 */
+  --cf-card-gap: 7px;
+  --cf-card-pad: 10px;
+  --cf-thumb-w: 52px;
+}
+
+/* ---------------------------------------------------------------------------
+   ③ 主面板设计 token（popup / sidebar）
+   同一组值也给 com-settings 宿主，让设置面板的两层 shadow 继承到。
+   --------------------------------------------------------------------------- */
+html #cf-v3,
+html body.cf-settings-open com-settings {
+  /* 圆角：4/6/10/14/999 → 1/3/3/6/3 */
+  --r-xs: 1px;
+  --r-sm: 3px;
+  --r-md: 3px;
+  --r-lg: 6px;
+  --r-full: 3px;
+
+  /* 间距：4/8/12/16/24/32 → 3/6/10/14/20/28 */
+  --s1: 3px;
+  --s2: 6px;
+  --s3: 10px;
+  --s4: 14px;
+  --s5: 17px;   /* 原来漏了这一档：v3 CSS 有 2 条规则用 var(--s5) 且无 fallback，未定义会让那两处 padding 整条失效 */
+  --s6: 20px;
+  --s8: 28px;
+
+  /* 面层 */
+  --bg: light-dark(#F6F8FC, #070B16);
+  --surface: light-dark(#FFFFFF, #0B1020);
+  --surface-2: light-dark(#F3F6FB, #101627);
+  --surface-3: light-dark(#E8EDF6, #172035);
+  --line: light-dark(rgba(15, 23, 42, .10), rgba(255, 255, 255, .10));
+  --line-soft: light-dark(rgba(15, 23, 42, .06), rgba(255, 255, 255, .06));
+
+  /* 文字三阶 */
+  --fg: light-dark(#0F172A, #EAF0FF);
+  --fg-2: light-dark(#4A5A73, #A6B4D2);   /* 浅 7.4:1 */
+  --fg-3: light-dark(#5A6B85, #7C8AA8);   /* 浅 5.1:1 · 深 5.4:1 */
+
+  /* 强调：只给 on-accent；--brand 交给扩展原式按模式推导 */
+  --on-accent: light-dark(#FFFFFF, #04121C);
+
+  /* 语义色：浅色模式统一压暗 */
+  --ok: light-dark(#15803D, #34D399);
+  --warn: light-dark(#B45309, #FBBF24);
+  --err: light-dark(#DC2626, #F87171);
+  --info: light-dark(#0369A1, #38BDF8);
+
+  /* 缩略图底：原来 4 套双色渐变 → 纯色，减少色数 */
+  --t1: light-dark(#E9EEF7, #16203A);
+  --t2: light-dark(#EDF0F7, #1B2438);
+  --t3: light-dark(#E9EBF7, #1A1F3A);
+  --t4: light-dark(#F0EAF7, #221C36);
+
+  /* 阴影：柔化 */
+  --shadow-1: light-dark(0 1px 2px rgba(15, 23, 42, .06), 0 1px 2px rgba(0, 0, 0, .40));
+  --shadow-2: light-dark(0 6px 18px -6px rgba(15, 23, 42, .14), 0 6px 18px -6px rgba(0, 0, 0, .55));
+  --shadow-3: light-dark(0 16px 40px -12px rgba(15, 23, 42, .18), 0 16px 40px -12px rgba(0, 0, 0, .66));
+}
+
+/* ---------------------------------------------------------------------------
+   ④ 浅色模式的品牌色压暗
+   扩展原式 `light-dark(hsl(h s 42%), hsl(h s l))` 对青色不够暗：
+   浅色下 hsl(189 85% 42%) = #1495B8，白字对比度只有 3.5:1（低于 4.5:1 门槛）。
+   青色先天偏亮，所以只针对默认调色板把浅色档压到 34%：
+   白字对 #0D7A99 ≈ 4.9:1 ✔（深色档仍用 53% = #22D3EE 不变）
+   限定 `[data-cf-theme="midnight"]` 是为了不影响其余 5 套调色板。
+   --------------------------------------------------------------------------- */
+html:root[data-cf-theme="midnight"] #cf-v3,
+html:root[data-cf-theme="midnight"] body.cf-settings-open com-settings {
+  --brand: light-dark(#0E7490, #22D3EE);
+  --brand-2: light-dark(#7C3AED, #8B5CF6);
+}
+
+/* ---------------------------------------------------------------------------
+   ⑤ 主按钮去渐变（A 版「渐变减量」的一部分）
+   原式 `linear-gradient(135deg, var(--brand), var(--brand-2))` 横跨青→紫，
+   任何单一文字色都会在某一端失配（白字在青端 3.5:1、暗字在紫端 2.9:1）。
+   改纯色后：浅色 = 深青 + 白字 4.9:1 · 深色 = 亮青 + 暗字 10.3:1，两端都达标。
+   原规则 `#cf-v3 .primary` 特异性 (1,1,0)，这里 (1,1,1) 盖过。
+   --------------------------------------------------------------------------- */
+html #cf-v3 .primary {
+  background: var(--brand);
+}
+
+/* ---------------------------------------------------------------------------
+   ⑥ 调色板色相 → A 的青
+   在两个层级都给值，覆盖不同特异性来源：
+     html:root                           (0,1,1) —— 属性未设置时的兜底
+     html:root[data-cf-theme="midnight"] (0,2,1) —— 默认调色板
+   其余 5 套调色板（graphite/forest/amber/rose/ocean）特异性同为 (0,2,0)，
+   低于本文件，因此仍可正常切换。
+   附注：本扩展原有的 ocean 调色板色相正是 189，与 A 的青同源。
+   --------------------------------------------------------------------------- */
+html:root,
+html:root[data-cf-theme="midnight"] {
+  --cf-accent-h: 189;
+  --cf-accent-s: 85%;
+  --cf-accent-l: 53%;
+  --cf-accent2-h: 258;
+  --cf-accent2-s: 90%;
+  --cf-accent2-l: 66%;
+}
+
+/* ---------------------------------------------------------------------------
+   PALETTES_COMPLETED：补全另外 5 套调色板。
+   ---------------------------------------------------------------------------
+   上面 ⓕ 那段注释写着「其余 5 套调色板特异性同为 (0,2,0)，低于本文件，因此仍可
+   正常切换」—— 那是在**假设原版主题 CSS 还存在**。去上游化时那份被删了，
+   于是除了这里硬编码的 midnight，另外 5 套**一条规则都没有**：
+   设置页点「森林/琥珀/玫瑰/海洋/石墨」只改了 data-cf-theme 属性，
+   没有任何 CSS 消费它 → 用户报「几种颜色也没生效」（实测确认）。
+   这里按 popup.html 的 --brand 派生公式补齐 6 个变量。
+   浅色档统一 42%（公式里的固定值），所以深色档 --cf-accent-l 取 50~56% 保证白字对比。 */
+html:root[data-cf-theme="graphite"] {
+  --cf-accent-h: 215; --cf-accent-s: 14%; --cf-accent-l: 56%;
+  --cf-accent2-h: 220; --cf-accent2-s: 12%; --cf-accent2-l: 62%;
+}
+html:root[data-cf-theme="forest"] {
+  --cf-accent-h: 152; --cf-accent-s: 48%; --cf-accent-l: 50%;
+  --cf-accent2-h: 178; --cf-accent2-s: 52%; --cf-accent2-l: 52%;
+}
+html:root[data-cf-theme="amber"] {
+  --cf-accent-h: 32; --cf-accent-s: 85%; --cf-accent-l: 54%;
+  --cf-accent2-h: 12; --cf-accent2-s: 78%; --cf-accent2-l: 58%;
+}
+html:root[data-cf-theme="rose"] {
+  --cf-accent-h: 342; --cf-accent-s: 68%; --cf-accent-l: 56%;
+  --cf-accent2-h: 285; --cf-accent2-s: 62%; --cf-accent2-l: 64%;
+}
+html:root[data-cf-theme="ocean"] {
+  --cf-accent-h: 202; --cf-accent-s: 82%; --cf-accent-l: 52%;
+  --cf-accent2-h: 168; --cf-accent2-s: 62%; --cf-accent2-l: 50%;
+}
+/* 浅色档 42% 对亮色相（琥珀）白字对比偏低，单独压暗一档 */
+html:root[data-cf-theme="amber"] #cf-v3,
+html:root[data-cf-theme="amber"] body.cf-settings-open com-settings {
+  --brand: light-dark(hsl(32 85% 34%), hsl(32 85% 54%));
+  --brand-2: light-dark(hsl(12 78% 42%), hsl(12 78% 58%));
+}
+
+/* ---------------------------------------------------------------------------
+   ⑦ 图标描边加粗
+   底栏图标本来就是线性 SVG（stroke-width 1.5），深色底上偏细。
+   A 版图标是 1.6px 描边，这里对齐；选中态再重一档强化状态。
+   原规则 `#cf-v3 .tb svg` 特异性 (1,1,1)，这里用 (1,1,2) 盖过。
+   --------------------------------------------------------------------------- */
+html #cf-v3 .tb svg {
+  stroke-width: 1.75;
+}
+html #cf-v3 .tb[aria-pressed="true"] svg {
+  stroke-width: 2.1;
+}
+
+/* ---------------------------------------------------------------------------
+   [cf-q5] 免费额度条（面板列表上方）
+   跟 A 版语言一致：扁平圆角、中性底、青色强调。
+   Pro 或接口不可用时**不渲染**，所以这里只处理「还有次数」与「已用尽」两种形态。
+   --------------------------------------------------------------------------- */
+#cf-v3 .cfquota {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 11px 7px; padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--brand);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, .035);
+}
+#cf-v3 .cfquota-t { font-size: 11px; color: var(--fg-2); flex: 1 1 auto; min-width: 0; }
+#cf-v3 .cfquota-d { font-size: 10.5px; color: var(--fg-3); line-height: 1.5; margin: 2px 0 8px; }
+#cf-v3 .cfquota .mini { flex: none; }
+
+/* 用尽：改成竖排卡片 + 主按钮 */
+#cf-v3 .cfquota-full {
+  display: block;
+  border-left-width: 3px;
+  border-left-color: var(--err);
+  background: color-mix(in srgb, var(--err) 7%, transparent);
+}
+#cf-v3 .cfquota-full .cfquota-t { font-size: 12px; font-weight: 620; color: var(--fg); }
+#cf-v3 .cfquota-full .primary { width: 100%; justify-content: center; }

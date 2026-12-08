@@ -1,0 +1,240 @@
+{
+  "action": {
+    "default_icon": {
+      "16": "bitmaps/logo-color-16.png",
+      "24": "bitmaps/logo-color-24.png",
+      "32": "bitmaps/logo-color-32.png",
+      "48": "bitmaps/logo-color-48.png",
+      "128": "bitmaps/logo-128-color.png"
+    },
+    "default_title": "ClipForge Studio"
+  },
+  "author": "ClipForge Studio",
+  "background": {
+    "service_worker": "service/main-v2.js",
+    "type": "module"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Up",
+        "mac": "Ctrl+Shift+Up"
+      }
+    },
+    "default-action": {
+      "description": "Execute default action",
+      "suggested_key": {
+        "default": "Alt+Down",
+        "mac": "Ctrl+Shift+Down"
+      }
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content/clipforge-sw-wake.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "all_frames": true,
+      "js": [
+        "injected/youtube.js"
+      ],
+      "matches": [
+        "*://*.youtube.com/*"
+      ],
+      "run_at": "document_end",
+      "world": "ISOLATED"
+    },
+    {
+      "all_frames": true,
+      "js": [
+        "injected/youtube_untrusted.js"
+      ],
+      "matches": [
+        "*://*.youtube.com/*"
+      ],
+      "run_at": "document_end",
+      "world": "MAIN"
+    },
+    {
+      "all_frames": true,
+      "js": [
+        "injected/facebook.js"
+      ],
+      "matches": [
+        "*://*.facebook.com/*",
+        "*://*.instagram.com/*"
+      ],
+      "run_at": "document_end",
+      "world": "ISOLATED"
+    },
+    {
+      "all_frames": true,
+      "js": [
+        "injected/bilibili.js"
+      ],
+      "matches": [
+        "*://*.bilibili.com/*"
+      ],
+      "run_at": "document_end",
+      "world": "ISOLATED"
+    },
+    {
+      "all_frames": true,
+      "js": [
+        "injected/bilibili_untrusted.js"
+      ],
+      "matches": [
+        "*://*.bilibili.com/*"
+      ],
+      "run_at": "document_end",
+      "world": "MAIN"
+    },
+    {
+      "all_frames": true,
+      "js": [
+        "injected/clipforge-generic-hls.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ],
+      "exclude_matches": [
+        "*://*.youtube.com/*",
+        "*://*.vimeo.com/*",
+        "*://*.facebook.com/*",
+        "*://*.instagram.com/*",
+        "*://*.bilibili.com/*"
+      ],
+      "run_at": "document_end",
+      "world": "ISOLATED"
+    },
+    {
+      "all_frames": false,
+      "js": [
+        "injected/clipforge-api-index.js"
+      ],
+      "matches": [
+        "*://*.tiktok.com/*"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "all_frames": false,
+      "js": [
+        "injected/clipforge-site-rules.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ],
+      "exclude_matches": [
+        "*://*.youtube.com/*",
+        "*://*.bilibili.com/*"
+      ],
+      "run_at": "document_end",
+      "world": "ISOLATED"
+    },
+    {
+      "all_frames": false,
+      "js": [
+        "injected/clipforge-api-index.js"
+      ],
+      "matches": [
+        "*://*.douyin.com/*"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "all_frames": false,
+      "js": [
+        "injected/clipforge-api-index.js"
+      ],
+      "matches": [
+        "*://*.x.com/*",
+        "*://*.twitter.com/*"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "all_frames": false,
+      "js": [
+        "injected/facebook-api-index.js"
+      ],
+      "matches": [
+        "*://*.facebook.com/*",
+        "*://fb.watch/*"
+      ],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'"
+  },
+  "default_locale": "en",
+  "description": "__MSG_appDesc__",
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "icons": {
+    "16": "bitmaps/logo-color-16.png",
+    "24": "bitmaps/logo-color-24.png",
+    "32": "bitmaps/logo-color-32.png",
+    "48": "bitmaps/logo-color-48.png",
+    "128": "bitmaps/logo-128-color.png"
+  },
+  "manifest_version": 3,
+  "name": "Video Downloader for m3u8 & HLS - ClipForge",
+  "optional_permissions": [
+    "browsingData",
+    "downloads.open"
+  ],
+  "permissions": [
+    "tabs",
+    "offscreen",
+    "downloads",
+    "sidePanel",
+    "webRequest",
+    "webNavigation",
+    "scripting",
+    "declarativeNetRequest",
+    "storage",
+    "nativeMessaging",
+    "notifications",
+    "contextMenus",
+    "unlimitedStorage"
+  ],
+  "side_panel": {
+    "default_icon": {
+      "16": "bitmaps/logo-color-16.png",
+      "24": "bitmaps/logo-color-24.png",
+      "32": "bitmaps/logo-color-32.png",
+      "48": "bitmaps/logo-color-48.png",
+      "128": "bitmaps/logo-128-color.png"
+    },
+    "default_path": "/content/sidebar.html",
+    "default_title": "ClipForge Studio"
+  },
+  "version": "1.0.384",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "content/clipforge-membership.html",
+        "content/clipforge-membership.js",
+        "content/clipforge-license.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "version_name": "Video Downloader for m3u8 & HLS - ClipForge 1.0.384"
+}

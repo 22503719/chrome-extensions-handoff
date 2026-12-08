@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ClipForge Studio</title>
+<link rel="stylesheet" href="clipforge-theme-a.css">
+<style>
+/* ══════════════════════════════════════════════════════════════════════════
+   面板基础样式（自研）
+   原 popup.html 有 22 个 <style> 块共 418 KB，其中 21 块（347 KB）是上游
+   com-* 组件样式 —— 那些组件随 panel.js 一起删掉了，样式自然也不需要。
+   这里只补真正必需的基础层：盒模型、排版、整页铺满、控件重置。
+   组件级样式在紧随其后的那个样式块里（**我们自己的**，必须保留）。
+   ══════════════════════════════════════════════════════════════════════════ */
+html:root { color-scheme: light dark; }
+html:root[theme="dark"] { color-scheme: dark !important; }
+html:root[theme="light"] { color-scheme: light !important; }
+*, *::before, *::after { box-sizing: border-box }
+* { margin: 0 }
+html { overscroll-behavior: none; height: 100% }
+body {
+  height: 100%;
+  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--cf-ink);
+  background: var(--cf-surface);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+button, select, input, textarea { font: inherit; color: inherit }
+button { background: none; border: none; cursor: pointer }
+:focus-visible { outline: 2px solid var(--cf-accent, #0E7490); outline-offset: 2px }
+html[dockmode="sidebar"], html[dockmode="sidebar"] > body { height: 100vh }
+</style>
+<style id="cf-v3-css">
+/* ============================================================================
+   ClipForge Studio — V3 Queue 真实扩展样式
+   ---------------------------------------------------------------------------
+   注入到 popup.html / sidebar.html 的 <style> 末尾，作用于 #cf-v3 子树。
+
+   色板策略：不另起一套颜色，而是从 skin.css 已定义的 --cf-accent-h/s/l
+   推导全部中性色（同色系，自动与 6 套配色联动）。
+   明暗由 light-dark() 依据 color-scheme 自动选择 —— 原版在 <html theme>
+   上已设 color-scheme，无需重复判断。
+
+   作用域：全部规则限定在 #cf-v3 内，不污染原版 UI（原版 UI 被隐藏但保留，
+   panel.js 对 com-main / com-settings / com-toolbar 有 DOM 断言）。
+   ========================================================================== */
+
+/* ---------------- 设计令牌 ---------------- */
+#cf-v3{
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px;
+  --r-xs:4px; --r-sm:6px; --r-md:10px; --r-lg:14px; --r-full:999px;
+  --hit:34px;
+  --ease:cubic-bezier(.4,0,.2,1);
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --dur:160ms;
+
+  /* 中性色：hue 取自当前配色，饱和度压低 */
+  --bg:        light-dark(hsl(var(--cf-accent-h) 34% 97%), hsl(var(--cf-accent-h) 26% 7%));
+  --surface:   light-dark(#ffffff,                       hsl(var(--cf-accent-h) 24% 10%));
+  --surface-2: light-dark(hsl(var(--cf-accent-h) 34% 95%), hsl(var(--cf-accent-h) 22% 14%));
+  --surface-3: light-dark(hsl(var(--cf-accent-h) 30% 91%), hsl(var(--cf-accent-h) 20% 19%));
+  --line:      light-dark(hsl(var(--cf-accent-h) 26% 86%), hsl(var(--cf-accent-h) 20% 23%));
+  --line-soft: light-dark(hsl(var(--cf-accent-h) 28% 91%), hsl(var(--cf-accent-h) 20% 17%));
+
+  /* 文字：三级，均满足 WCAG AA（对比度已由 score2 实测校验） */
+  --fg:   light-dark(hsl(var(--cf-accent-h) 30% 10%), hsl(var(--cf-accent-h) 20% 94%));
+  --fg-2: light-dark(hsl(var(--cf-accent-h) 20% 32%), hsl(var(--cf-accent-h) 16% 74%));
+  --fg-3: light-dark(hsl(var(--cf-accent-h) 16% 42%), hsl(var(--cf-accent-h) 14% 60%));
+
+  /* 品牌色：light-dark() 必须在**最外层**，两个参数各是一个完整颜色。
+     错误写法（实测踩过）：
+       hsl(var(--cf-accent-h) var(--cf-accent-s) light-dark(45%, var(--cf-accent-l)))
+     light-dark() 不能当 hsl() 的 lightness 分量用 —— 整个值会变成非法字符串
+     （computed 值原样返回 "hsl(248 100% light-dark(45%,72%))"），
+     依赖它的 linear-gradient 全部失效 → 主按钮背景透明，
+     而 --on-accent 合法求值成近黑 → 深色文字叠深色背景，按钮几乎看不见。 */
+  --brand:   light-dark(hsl(var(--cf-accent-h) var(--cf-accent-s) 42%),
+                        hsl(var(--cf-accent-h) var(--cf-accent-s) var(--cf-accent-l)));
+  --brand-2: light-dark(hsl(var(--cf-accent2-h) var(--cf-accent2-s) 50%),
+                        hsl(var(--cf-accent2-h) var(--cf-accent2-s) var(--cf-accent2-l)));
+  --on-accent:  light-dark(#ffffff, hsl(var(--cf-accent-h) 40% 6%));
+  --brand-soft: color-mix(in srgb, var(--brand) 16%, transparent);
+  --brand-line: color-mix(in srgb, var(--brand) 42%, transparent);
+
+  --ok:   light-dark(hsl(152 60% 32%), hsl(152 56% 52%));
+  --warn: light-dark(hsl(38 80% 38%),  hsl(38 88% 60%));
+  --err:  light-dark(hsl(352 68% 42%), hsl(352 76% 66%));
+  --info: light-dark(hsl(200 72% 36%), hsl(200 76% 58%));
+
+  --t1:linear-gradient(135deg,hsl(var(--cf-accent-h) 34% 46%),hsl(var(--cf-accent-h) 30% 26%));
+  --t2:linear-gradient(135deg,hsl(24 40% 46%),hsl(24 34% 26%));
+  --t3:linear-gradient(135deg,hsl(var(--cf-accent2-h) 36% 44%),hsl(var(--cf-accent2-h) 30% 25%));
+  --t4:linear-gradient(135deg,hsl(310 32% 44%),hsl(310 28% 25%));
+
+  --shadow-1:0 1px 2px light-dark(hsl(var(--cf-accent-h) 30% 20% / .07), rgba(0,0,0,.5));
+  --shadow-2:0 8px 24px -8px light-dark(hsl(var(--cf-accent-h) 30% 20% / .16), rgba(0,0,0,.7));
+  --shadow-3:0 20px 48px -12px light-dark(hsl(var(--cf-accent-h) 30% 20% / .2), rgba(0,0,0,.8));
+}
+
+/* ---------------- 隐藏原版 UI（保留 DOM，panel.js 有断言） ----------------
+   两个坑：
+   ① 不用 body > 子选择器 —— com-toolbar 的父级虽是 body，但同一份 CSS 将来
+      被搬进 shadow 或换容器时会静默失效。
+   ② **必须提高特异性**：clipforge-ui-v2.css 里有
+        com-toolbar, #toolbar { display: flex !important }
+      与本文件的 display:none !important 特异性相同；而 build 会把 ui-v2
+      注入到页面里 95 个 <style> 块（含本段之后），同特异性 + !important
+      时后者胜出 → 工具栏照样显示。
+      用 html body X（3 个类型选择器）压过它的 (0,0,1)，与顺序无关。
+   ③ 工具栏是 **JS 动态创建**的（popup.html 里没有 <com-toolbar> 标签），
+      且带 id="toolbar" —— 于是 ui-v2 的 `#toolbar`(1,0,0) 又压过了
+      html body com-toolbar(0,0,3)。因此 #toolbar 必须一并列出，
+      用 (1,0,2) 取胜。（本 UI 的工具栏用 class，不占该 id，无冲突） */
+html body com-toolbar,
+html body #toolbar,
+html body com-main{
+  display:none !important;
+}
+/* 设置打开时把我的主面板收起：否则 ⚙ 按钮被覆盖层挡住，用户点了打不开、
+   也点不到第二次去关闭。关闭由设置面板自身的返回/关闭控件，或再次按 ⚙ 触发。 */
+html body.cf-settings-open #cf-v3{
+  display:none !important;
+}
+/* 我们注入的返回按钮：设置覆盖层的左上角。
+   固定定位 + 高 z-index，保证盖在 com-settings（z-index:200）之上；
+   不用 display:none —— 这个 class 只在设置打开时才加。 */
+#cf-settings-close.cf-setback{
+  position:fixed !important; left:10px; top:10px; z-index:260 !important;
+  display:inline-flex !important; align-items:center; gap:4px;
+  /* ★ width/height 必须显式压住：原版给所有 button 设了 width:100%，
+     实测不加这条时这个固定定位的按钮宽 1010px，会横着盖住设置面板顶部。 */
+  width:auto !important; min-width:0 !important; max-width:none !important;
+  height:30px !important; padding:0 12px !important; border-radius:999px !important;
+  background:var(--surface-2) !important; border:1px solid var(--line) !important;
+  color:var(--fg) !important; font-size:12px !important; font-weight:600 !important;
+  cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.18); text-align:left;
+}
+#cf-settings-close.cf-setback:hover{
+  background:var(--surface-3); border-color:var(--brand-line); color:var(--fg);
+}
+
+/* ---- 行对齐：只让「行内」居中，垂直容器必须 stretch ----
+   ★ 之前写成 `hbox, vbox { align-items:center }
+
+/* ---- 顶部工具条（Back 那一行）留出我们注入按钮的位置 ---- */
+html body.cf-settings-open #settings-toolbar{
+  padding:2px 2px 10px !important; margin:0 0 6px !important;
+}
+
+/* ---------------- 宽度对齐（消除两侧露底） ----------------
+   原版把弹窗宽度硬编码为 480px，且 popup_size 三档宽度**都是 480**：
+     html[dockmode="popup"][popup_size="small"|"medium"|"big"] > body { width:480px; … }
+   而 V3 面板按 380px 设计 → 面板居中后两侧各露约 50px 的 body 背景
+   （实测截图左右各出现一条黑块）。
+   修法：把 popup 模式的 html/body 一并收窄到面板宽度，并让面板撑满容器。
+   sidebar 模式不设宽度（宽度由浏览器决定），面板自适应撑满即可。
+   必须用 !important：原规则特异性是 (0,3,1)/(0,3,2)，普通选择器压不过。 */
+html[dockmode="popup"],
+html[dockmode="popup"] > body{
+  width:380px !important;
+  margin:0 !important;
+  padding:0 !important;
+}
+/* ---------------- 两种停靠模式统一：填满容器 + 列表滚动 + 工具栏贴底 ----------------
+   ★ 用户实测反馈「面板还是没拉通、设置栏没在最下面、内容被裁/重叠」。
+   根因：以前只给 sidebar 写了「撑满 + 滚动 + 贴底」，popup 走的是 `height:auto`
+   （面板随内容收缩）—— 视频一多（实测 7 个）内容就超过浏览器 600px 上限，
+   最后一行和工具栏直接被裁、相互重叠。
+   而原版是 `body{display:flex;height:100vh}`，**始终填满容器、内部滚动**。
+   另一个坑：真实侧边栏里靠 `height:100%` 逐层传递会断链（容器高度解析不出定值），
+   所以这里改用 `position:fixed; inset:0` —— 直接以视口为参照强制铺满，
+   不依赖任何祖先的高度，容器高就铺满、容器小就内部滚动。 */
+/* 真实 action popup 的窗口高度按内容自适应，body 写 100vh 会与 fixed inset:0 互为因果
+   → 弹窗塌成一条细条（用户截图）。popup 模式给确定高度 600px；侧栏容器高度确定，继续 100vh。 */
+html[dockmode="popup"] > body{
+  height:600px !important;
+  min-height:0 !important;
+  max-height:600px !important;
+  overflow:hidden !important;
+}
+html[dockmode="sidebar"] > body{
+  height:100vh !important;
+  min-height:0 !important;
+  max-height:100vh !important;
+  overflow:hidden !important;
+}
+/* popup 用 absolute 锚到 body 的 600px（消除视口依赖）；侧栏容器高度确定，用 fixed。 */
+html[dockmode="popup"] > body{ position:relative !important; }
+html[dockmode="popup"] #cf-v3{
+  position:absolute !important;
+  inset:0 !important;
+  height:auto !important;
+  max-height:none !important;
+  min-height:0 !important;
+  display:flex;
+  flex-direction:column;
+}
+html[dockmode="sidebar"] #cf-v3{
+  position:fixed !important;
+  inset:0 !important;
+  height:auto !important;
+  max-height:none !important;
+  min-height:0 !important;
+  display:flex;
+  flex-direction:column;
+}
+/* 媒体区按内容自然高度排，不再吃掉剩余高度。
+   原来这里写的是 flex:1 1 auto + .mlist{align-content:flex-start}：
+   列表只有两行时，空余高度全留在 .mlist 里，视觉上就是「列表和 COMPLETED 之间
+   隔着一大片什么都没有的空白」。改成 flex:0 1 auto —— 内容多时仍会收缩并由
+   .mlist 自己滚动，内容少时紧凑贴合，COMPLETED 紧跟在后面。 */
+html[dockmode="popup"] #cf-v3 .dsec,
+html[dockmode="sidebar"] #cf-v3 .dsec{
+  flex:0 1 auto; min-height:0; display:flex; flex-direction:column;
+}
+html[dockmode="popup"] #cf-v3 .mlist,
+html[dockmode="sidebar"] #cf-v3 .mlist{
+  flex:0 1 auto; min-height:0; overflow-y:auto; align-content:flex-start;
+}
+html[dockmode="popup"] #cf-v3 .toolbar,
+html[dockmode="sidebar"] #cf-v3 .toolbar{
+  flex:none; margin-top:auto;
+}
+/* 空态：内容少时按内容高度收窄，避免出现两大片空白（两种模式一致） */
+html[dockmode="popup"] #cf-v3 .mlist:has(.empty),
+html[dockmode="sidebar"] #cf-v3 .mlist:has(.empty){
+  flex:0 0 auto;
+}
+html[dockmode="popup"] #cf-v3 .dsec-done:has(.histlist .empty),
+html[dockmode="popup"] #cf-v3 .dsec-done:has(.histlist:empty),
+html[dockmode="sidebar"] #cf-v3 .dsec-done:has(.histlist .empty),
+html[dockmode="sidebar"] #cf-v3 .dsec-done:has(.histlist:empty){
+  flex:0 0 auto; max-height:none;
+}
+
+/* ---------------- 侧栏模式：整块拉通高度 ----------------
+   侧栏（side panel）是整条浏览器侧边，高度很大。弹窗那套「按内容收缩」
+   在侧栏里会留下大片空白、底部工具栏也贴不上底。
+   做法：body/#cf-v3 撑满视口高度，中间的视频列表作为可滚动区
+   （flex:1）吃掉剩余空间，工具栏自然被推到最底部。 */
+html[dockmode="sidebar"],
+html[dockmode="sidebar"] > body{
+  height:100% !important;
+  min-height:100% !important;
+}
+html[dockmode="sidebar"] > body{
+  overflow:hidden !important;
+}
+html[dockmode="sidebar"] #cf-v3{
+  height:100% !important;
+  min-height:0 !important;
+  max-height:none !important;
+}
+/* 视频列表吃掉剩余高度并可滚动；工具栏固定在底部 */
+html[dockmode="sidebar"] #cf-v3 .dsec{
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+}
+html[dockmode="sidebar"] #cf-v3 .mlist{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  align-content:flex-start;
+}
+html[dockmode="sidebar"] #cf-v3 .toolbar{
+  flex:none;
+  margin-top:auto;
+}
+/* 空态收缩后如果还有剩余空间，用一个弹性占位吃掉，
+   这样工具栏依然被推到最底部，不会出现「内容缩了但工具栏浮在中间」。 */
+html[dockmode="sidebar"] #cf-v3 .dsec-done::after{
+  content:"";flex:1 1 auto;min-height:0;
+}
+/* 侧栏里「完成」区可以占更多，但仍给主列表留至少一半空间 */
+html[dockmode="sidebar"] #cf-v3 .dsec-done{
+  max-height:42vh;
+  min-height:0;
+}
+/* 空态不要撑满：没有内容时按内容高度收窄，多余空间回到主列表，
+   避免侧栏里出现两个巨大的空块（实测空 profile 下两大片留白）。 */
+html[dockmode="sidebar"] #cf-v3 .dsec-done .histlist:has(.empty){
+  flex:0 0 auto;
+}
+html[dockmode="sidebar"] #cf-v3 .mlist:has(.empty){
+  flex:0 0 auto;
+}
+/* ★ Completed 区自身也要跟着收缩：上面两条只缩了「里面的块」，
+   但 .dsec-done 还挂着 max-height:42vh + ::after 的弹性占位，
+   空态时它照样被撑到 42vh —— 1400px 视口下 ≈ 588px 的一片黑空白，
+   COMPLETED 标题被推到截图中部。这里把整个区一起收紧。 */
+html[dockmode="sidebar"] #cf-v3 .dsec-done:has(.histlist .empty),
+html[dockmode="sidebar"] #cf-v3 .dsec-done:has(.histlist:empty){
+  flex:0 0 auto;
+  max-height:none;
+}
+html[dockmode="sidebar"] #cf-v3 .dsec-done:has(.histlist .empty)::after,
+html[dockmode="sidebar"] #cf-v3 .dsec-done:has(.histlist:empty)::after{
+  flex:0 0 auto;
+}
+/* 空态在侧栏里压缩内边距，占位更克制 */
+html[dockmode="sidebar"] #cf-v3 .empty{
+  padding:var(--s5) var(--s4);
+  gap:var(--s1);
+}
+html[dockmode="sidebar"] #cf-v3 .empty-ico{
+  width:34px;height:34px;font-size:16px;border-radius:var(--r-md);
+}
+/* body 背景与面板同色，即便将来尺寸对不齐也不会露出异色条 */
+html[dockmode="popup"] > body,
+html[dockmode="sidebar"] > body{
+  background:light-dark(hsl(var(--cf-accent-h) 34% 97%), hsl(var(--cf-accent-h) 26% 7%));
+}
+
+/* ---------------- 外壳 ---------------- */
+#cf-v3{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",
+              system-ui,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:13px;line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums;
+  background:var(--bg);color:var(--fg);
+  display:flex;flex-direction:column;
+  /* 撑满容器：宽度由上面 html/body 的规则统一决定，避免再出现居中留白 */
+  width:100%;min-width:0;margin:0;
+}
+#cf-v3 *,#cf-v3 *::before,#cf-v3 *::after{box-sizing:border-box}
+#cf-v3 button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+#cf-v3 select{font:inherit;color:inherit}
+#cf-v3 [hidden]{display:none!important}
+#cf-v3 :is(button,select,input,a,[tabindex]):focus-visible{
+  outline:2px solid var(--brand);outline-offset:2px;border-radius:var(--r-xs)}
+
+/* 顶部品牌栏 */
+#cf-v3 .head{display:flex;align-items:center;gap:var(--s2);
+  padding:var(--s2) var(--s3);border-bottom:1px solid var(--line-soft);flex:none}
+#cf-v3 .brand{display:flex;align-items:center;gap:var(--s2);min-width:0;flex:1 1 auto}
+#cf-v3 .mark{width:20px;height:20px;flex:none;
+  /* LOGO_MARK：原来是「品牌色渐变圆角方块」—— 看着像未完成的占位（UI 评审点名）。
+     换成真正的 logo（Chrome 式三段圆环，见 bitmaps/logo-color-*.png）。
+     与扩展图标同源，改 PNG 即全局生效。 */
+  background:url("../bitmaps/logo-color-20.png") center/20px 20px no-repeat}
+#cf-v3 .bname{font-size:12.5px;font-weight:650;letter-spacing:-.01em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ★ 原先这里还有 `.lang`（语言下拉）的整套样式，随「全英文」改造一并删除 ——
+   那个下拉已经不再创建，留着这段只会让人以为界面上还有语言选择。 */
+
+/* 限流提示（默认隐藏，触发才出现） */
+#cf-v3 .notice{display:flex;align-items:center;gap:var(--s2);
+  padding:var(--s2) var(--s3);flex:none;cursor:pointer;
+  background:color-mix(in srgb,var(--warn) 14%,var(--surface));
+  border-bottom:1px solid color-mix(in srgb,var(--warn) 30%,var(--surface));
+  font-size:11.5px;color:var(--warn);min-width:0;
+  animation:cfNoticeIn var(--dur) var(--ease-out)}
+#cf-v3 .notice:hover{background:color-mix(in srgb,var(--warn) 20%,var(--surface))}
+#cf-v3 .notice b{flex:none;font-weight:650}
+#cf-v3 .notice span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes cfNoticeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+/* ---------------- ① 队列 ---------------- */
+#cf-v3 .qsec{flex:none;display:flex;flex-direction:column;
+  border-bottom:1px solid var(--line-soft)}
+#cf-v3 .sect{display:flex;align-items:center;gap:var(--s2);
+  padding:var(--s2) var(--s3) var(--s1)}
+#cf-v3 .sect-t{font-size:11px;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--fg-3);margin-right:auto}
+/* 计数：原来用 --fg-3，在浅底上几乎看不见（COMPLETED 右边的「0」）。
+   提到 --fg-2 并加粗一点点，既能读到又不抢主操作的注意力。
+   字体也从等宽改成正文 + tabular-nums：等宽字体的「0」带斜杠，
+   在这个字号下看起来像「Ø」（截图评审抓到的）。 */
+#cf-v3 .sect-c{font-size:11px;color:var(--fg);font-weight:600;
+  font-variant-numeric:tabular-nums}
+
+#cf-v3 .qlist{display:flex;flex-direction:column;gap:var(--s1);
+  padding:0 var(--s2) var(--s2);max-height:214px;overflow-y:auto}
+
+#cf-v3 .item{display:grid;grid-template-columns:64px minmax(0,1fr) auto;
+  grid-template-rows:auto auto auto;gap:2px var(--s2);align-items:center;
+  padding:var(--s2);border-radius:var(--r-sm);min-width:0;min-height:66px;
+  background:var(--surface-2);border:1px solid var(--line-soft);
+  transition:border-color var(--dur) var(--ease)}
+#cf-v3 .item:hover{border-color:var(--brand-line)}
+#cf-v3 .item .txt{grid-column:2;grid-row:1/4;min-width:0;
+  display:flex;flex-direction:column;justify-content:center;gap:1px}
+#cf-v3 .item .t{font-size:11.5px;font-weight:600;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+#cf-v3 .item .s{font-size:10px;color:var(--fg-3);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;
+  gap:var(--s1);min-width:0}
+#cf-v3 .item .s .sep{opacity:.4;flex:none}
+#cf-v3 .item .s .spd{color:var(--fg-2);font-weight:600;font-variant-numeric:tabular-nums}
+#cf-v3 .item .s .eta{color:var(--fg-3);font-variant-numeric:tabular-nums}
+#cf-v3 .item .progrow{display:flex;align-items:center;gap:var(--s1);
+  min-width:0;margin-top:1px}
+#cf-v3 .item .acts{grid-column:3;grid-row:1/4;display:flex;gap:var(--s1);
+  align-items:center;flex:none;align-self:center}
+
+/* 设置覆盖层的「返回」按钮：
+   原版 com-settings 整页展示、自己没有关闭入口，而打开设置时 #cf-v3 被隐藏，
+   所以必须有一个独立于两者的返回按钮。放在文档级，样式自带全部属性，
+   不依赖 #cf-v3 作用域的变量。 */
+#cf-settings-close{
+  position:fixed;top:8px;right:8px;z-index:300;
+  min-height:32px;padding:0 14px;border-radius:999px;
+  font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  color:#12141c;background:#eef0f7;border:1px solid rgba(0,0,0,.14);
+  box-shadow:0 4px 14px -4px rgba(0,0,0,.4);cursor:pointer;
+  display:inline-flex;align-items:center;gap:4px;white-space:nowrap;
+  transition:filter .15s ease,transform .15s ease;
+}
+#cf-settings-close:hover{filter:brightness(.95)}
+#cf-settings-close:active{transform:translateY(1px)}
+#cf-settings-close:focus-visible{outline:2px solid #6d7cff;outline-offset:2px}
+
+/* ---------------- 进度条 ----------------
+   踩坑记录：不要在拿不到百分比时把整条隐藏（opacity:0）或用位移动画。
+   ① opacity:0 → 进度条「消失」，紧接着有数据又「出现」，观感就是闪；
+   ② translateX 来回的 indeterminate → 本身就是持续抖动。
+   现在：轨道始终可见（surface-3 底），只用填充宽度表达进度；
+   无数据时宽度 0（静止，不动），拿到数据后由 transition 平滑推进。
+   这样任何时刻进度条形状都稳定，不会闪。 */
+#cf-v3 .prog{height:22px;border-radius:3px;background:var(--surface-3);overflow:hidden;
+  position:relative}
+#cf-v3 .prog i{display:block;height:100%;border-radius:3px;
+  width:0;transition:width .5s linear}
+/* ★ 速度浮在条内 —— 对齐原版做法：原版有专门的 --theme-progressbar-fg token，
+   就是给「画在进度条上的文字」用的（见 popup.html.orig-bak 的主题变量）。
+   深浅两种填充色上都要读得清，所以白字 + 细投影，而不是跟随主题墨色。 */
+#cf-v3 .mprog{display:flex;flex-direction:column;gap:4px;min-width:0}
+#cf-v3 .mstat{font-size:10.5px;color:var(--fg-3);line-height:1.35;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* ★ .mbarrow 之前完全没有定义 —— 块级元素撑满整行，
+   里面的 .prog 和 .pct 才会错位（速度文字被挤到条外）。
+   这里补成横向 flex：条吃剩余宽度，百分比固定宽靠右。 */
+#cf-v3 .mbarrow{display:flex;align-items:center;gap:6px;min-width:0}
+#cf-v3 .mbarrow .prog{flex:1 1 auto;min-width:0}
+/* ★ CONTRAST_FIX（用户：「下载速度这些看不见」；并要求**文字留在条内**）：
+   原方案是白字 + 深色阴影 —— 进度低时文字落在浅色轨道（--surface-3）上，发灰看不清。
+   改为「跟随主题的墨色 + 轨道色描边」：浅色主题=深字浅描边、深色主题=浅字深描边，
+   这样无论压在浅色轨道还是品牌填充上都清晰。字号 9.5→10.5、字重 600→700。 */
+#cf-v3 .prog .spd-in{position:absolute;left:0;right:0;top:0;bottom:0;
+  display:flex;align-items:center;justify-content:center;gap:6px;pointer-events:none;
+  font-size:10.5px;font-weight:700;letter-spacing:.2px;
+  font-variant-numeric:tabular-nums;color:var(--fg)}
+/* ★ 白字只在「彩色填充」上看得清；进度 0% 时整条是浅色轨道（--surface-3），
+   白字直接消失在白底里（用户截图：进度条上什么都看不见）。
+   所以给文字本身加一块半透明深色底衬 —— 不管它压在填充上还是轨道上都有对比。
+   用独立的 span 而不是给容器加底，否则底衬会铺满整条进度条。 */
+/* TEXT_SHADOW_ONLY：不要黑底药丸，改用文字阴影（用户：「这个黑色太丑了」）。
+   打分结论：无底色+阴影 9/10 > 仅换字色 6/10（填充滑过会糊）> 半透明底色 4/10。
+   多层阴影保证在浅色轨道（--surface-3）与品牌色渐变填充上都读得清，
+   同时保留一个极淡的暗晕扩大对比，但不再是「一块底」。 */
+#cf-v3 .prog .spd-in>span{
+  padding:0 4px;line-height:16px;
+  /* 四向 + 两圈柔光，全部用轨道色 → 等价于给文字描了一圈"底色边"，
+     压在填充上时也能把字从品牌色里分出来。 */
+  text-shadow:
+    1px 0 0 var(--surface-3), -1px 0 0 var(--surface-3),
+    0 1px 0 var(--surface-3), 0 -1px 0 var(--surface-3),
+    0 0 3px var(--surface-3), 0 0 5px var(--surface-3)}
+
+#cf-v3 .prog.unknown .spd-in>span{opacity:.95}
+#cf-v3 .prog .spd-in .pv{opacity:1;font-weight:700}
+#cf-v3 .prog.unknown .spd-in{color:var(--fg-2)}
+#cf-v3 .prog i{display:block;height:100%;border-radius:2px;
+  background:linear-gradient(90deg,var(--brand),var(--brand-2));
+  transition:width .5s linear}
+#cf-v3 .prog.done i{background:var(--ok)}
+#cf-v3 .prog.err i{background:var(--err)}
+/* 不确定态：worker 还没报出任何字节（HLS/DASH 边下边 mux，要等分片喂进
+   muxer 才报数）。这时画一个来回滑动的条纹，诚实表达「在动但不知道到哪了」，
+   比钉在 0% 好 —— 后者看着像卡死。
+   （.unknown 这个类早就被 UI 打上了，但一直没有任何样式，这里补上。） */
+/* UNKNOWN_SLIDE：等待期的动效换成「一条柔光带从左滑到右」。
+   原来是 115° 斜条纹滚动（用户反馈「太丑」）—— 条纹有 9px 硬边、
+   1.05s 循环偏快，看着像理发店转灯。
+   现在：静音轨道 + 一条 40% 宽的品牌色渐隐光带，1.5s 缓入缓出滑过。
+   只在等待期（queuing / 还没报字节）出现；进度一旦已知，
+   JS 侧会摘掉 .unknown（见 UNKNOWN_CLASS_SYNC），动画随之停止。 */
+#cf-v3 .prog.unknown{background:var(--surface-3)}
+#cf-v3 .prog.unknown::after{
+  content:'';position:absolute;top:0;bottom:0;left:0;width:40%;border-radius:3px;
+  background:linear-gradient(90deg,transparent,var(--brand) 45%,var(--brand-2) 55%,transparent);
+  opacity:.75;will-change:transform;
+  animation:cf-indet-slide 1.5s cubic-bezier(.45,0,.25,1) infinite}
+@keyframes cf-indet-slide{
+  0%{transform:translateX(-105%)}
+  100%{transform:translateX(255%)}}
+@media (prefers-reduced-motion:reduce){
+  #cf-v3 .prog.unknown::after{animation:none;left:30%;width:40%;opacity:.5}}
+#cf-v3 .prog.unknown i{display:none}
+#cf-v3 .pct{flex:none;font-size:9.5px;font-family:ui-monospace,Consolas,monospace;
+  color:var(--fg-2);flex:none;font-variant-numeric:tabular-nums;
+  min-width:32px;text-align:right}
+
+/* ★ ROW_DISMISS：行右上角的 × （用户要求：叉叉放在右上角） */
+#cf-v3 .rowx{position:absolute;top:4px;right:6px;width:20px;height:20px;display:grid;place-items:center;
+  border:0;border-radius:50%;background:transparent;color:var(--fg-3);font-size:14px;line-height:1;
+  cursor:pointer;z-index:2;transition:all var(--dur) var(--ease)}
+#cf-v3 .rowx:hover{background:var(--surface-3);color:var(--fg)}
+#cf-v3 .mini{min-width:34px;height:34px;display:grid;place-items:center;
+  border-radius:var(--r-sm);color:var(--fg-2);flex:none;
+  border:1px solid transparent;transition:all var(--dur) var(--ease)}
+#cf-v3 .mini:hover{background:var(--surface-3);color:var(--fg);border-color:var(--line)}
+
+#cf-v3 .pill{display:inline-flex;align-items:center;gap:var(--s1);
+  padding:2px 6px;border-radius:var(--r-full);font-size:9.5px;font-weight:650;
+  white-space:nowrap;flex:none}
+#cf-v3 .pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+#cf-v3 .pill.err{background:color-mix(in srgb,var(--err) 18%,transparent);color:var(--err)}
+#cf-v3 .pill.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+#cf-v3 .pill.busy{background:color-mix(in srgb,var(--info) 18%,transparent);color:var(--info)}
+#cf-v3 .pill.busy::before{content:"";width:6px;height:6px;border-radius:50%;
+  background:currentColor;animation:cfPulse 1.1s ease-in-out infinite}
+@keyframes cfPulse{0%,100%{opacity:.35}50%{opacity:1}}
+
+/* ---------------- ② 发现 ---------------- */
+#cf-v3 .dsec{flex:none;display:flex;flex-direction:column}
+#cf-v3 .dmeta{display:flex;align-items:center;gap:var(--s2);
+  padding:0 var(--s3) var(--s2);font-size:10.5px;color:var(--fg-3);min-width:0}
+#cf-v3 .dmeta .host{color:var(--fg-2);font-weight:550;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;min-width:0}
+#cf-v3 .dmeta .drm{color:var(--err);font-weight:650;flex:none}
+#cf-v3 .dmeta .sep{opacity:.4;flex:none}
+
+#cf-v3 .pillwrap{position:relative;flex:none;min-width:0}
+#cf-v3 .pillwrap::after{content:"";position:absolute;right:0;top:0;bottom:0;
+  width:22px;pointer-events:none;z-index:2;
+  background:linear-gradient(90deg,transparent,var(--surface))}
+#cf-v3 .pills{display:flex;gap:var(--s1);padding:0 var(--s2) var(--s2);
+  overflow-x:auto;flex:none;
+  /* 隐藏滚动条（Chromium 里 scrollbar-width 与 ::-webkit-scrollbar 互斥，
+     一旦设置就退回系统原生条，故直接用 none + 渐隐遮罩表达可滚动） */
+  scrollbar-width:none;-ms-overflow-style:none}
+#cf-v3 .pills::-webkit-scrollbar{display:none;width:0;height:0}
+#cf-v3 .pm{display:flex;align-items:center;gap:var(--s1);
+  padding:var(--s1) var(--s2);min-height:30px;border-radius:var(--r-full);
+  border:1px solid var(--line);background:var(--surface-2);
+  flex:0 0 auto;max-width:168px;color:inherit;font:inherit;
+  transition:all var(--dur) var(--ease)}
+#cf-v3 .pm:hover{border-color:var(--brand-line)}
+#cf-v3 .pm.sel{border-color:var(--brand);
+  background:color-mix(in srgb,var(--brand) 16%,var(--surface))}
+#cf-v3 .pm .t{font-size:11px;font-weight:550;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* 胶囊副信息：档位数 + 容器类型，用于区分同标题的多个流 */
+#cf-v3 .pm .pm-m{font-size:9.5px;color:var(--fg-3);flex:none;
+  font-family:ui-monospace,Consolas,monospace;padding-left:2px}
+#cf-v3 .pm.sel .pm-m{color:var(--fg-2)}
+
+#cf-v3 .qpanel{padding:0 var(--s2) var(--s3);display:flex;flex-direction:column;
+  gap:2px;max-height:174px;overflow-y:auto}
+#cf-v3 .qr{display:grid;grid-template-columns:46px minmax(0,1fr) 52px;
+  align-items:center;gap:var(--s2);min-height:30px;padding:0 var(--s2);
+  border-radius:var(--r-sm);text-align:left;width:100%;min-width:0;
+  border:1px solid transparent;background:transparent;color:inherit;
+  transition:all var(--dur) var(--ease)}
+#cf-v3 .qr:hover{background:var(--surface-2)}
+#cf-v3 .qr.sel{background:color-mix(in srgb,var(--brand) 20%,var(--surface));
+  border-color:var(--brand-line)}
+#cf-v3 .qr .h{font-family:ui-monospace,Consolas,monospace;font-size:11px;
+  font-weight:650;white-space:nowrap}
+#cf-v3 .qr .bar{height:3px;border-radius:2px;background:var(--surface-3);
+  overflow:hidden;min-width:0}
+#cf-v3 .qr .bar i{display:block;height:100%;border-radius:2px;
+  background:linear-gradient(90deg,var(--brand),var(--brand-2))}
+#cf-v3 .qr .b{font-family:ui-monospace,Consolas,monospace;font-size:9.5px;
+  color:var(--fg-3);text-align:right;white-space:nowrap}
+#cf-v3 .qr.sel .b{color:var(--fg-2)}
+
+/* ---------------- ③ 底部 ---------------- */
+#cf-v3 .foot{display:flex;align-items:center;gap:var(--s2);
+  padding:var(--s3);border-top:1px solid var(--line-soft);flex:none}
+#cf-v3 .foot .meta{font-size:10.5px;color:var(--fg-3);min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cf-v3 .sp{flex:1 1 auto;min-width:0}
+
+/* 下载按钮与清晰度下拉必须同高同圆角，否则并排看着像两个不同控件。
+   之前是 .qsel 用 height+--r-sm（方角）、.primary 用 min-height+--r-full（胶囊），
+   且 min-height 会被内容顶高 → 高度和圆角都对不齐。
+   统一成：高度都锁 var(--hit)、圆角都锁 --r-full（胶囊）、字号都 11.5px。
+   选胶囊而不是方角：CTA 本来就是胶囊，改它要动的页面更多，而把 select 变成
+   胶囊只改一行，且和刚加的 .parsel 也自动统一。 */
+#cf-v3 .primary{display:inline-flex;align-items:center;justify-content:center;
+  gap:var(--s1);height:var(--hit);padding:0 var(--s4);
+  border-radius:var(--r-full);color:var(--on-accent);
+  background:linear-gradient(135deg,var(--brand),var(--brand-2));
+  font-size:11.5px;font-weight:650;white-space:nowrap;flex:0 0 auto;
+  box-shadow:0 2px 10px -2px color-mix(in srgb,var(--brand) 55%,transparent);
+  transition:all var(--dur) var(--ease)}
+#cf-v3 .primary:hover{filter:brightness(1.08)}
+/* 圆角被谁改成了 6px（= --r-sm）？实测排查结论：
+     · 页面上 .primary 的选择器只有上面那几条，且都写的是 var(--r-full)
+     · 元素上 getPropertyValue('--r-full') 确实算出 999px
+     · 但 computed border-radius 仍是 6px，font-size 却正常吃到了我们的 11.5px
+   → 说明有个**内联样式或 adopted stylesheet**（VDH 组件系统在同页面里跑）只覆盖了
+     border-radius，优先级高于普通规则但低于 !important。
+   选择器限定到 .mact（只有媒体行的下载按钮会命中），避免波及其它 .primary。 */
+#cf-v3 .mact .primary{border-radius:var(--r-full) !important}
+#cf-v3 .primary:active{transform:translateY(1px)}
+#cf-v3 .primary:disabled{opacity:.55;cursor:not-allowed;box-shadow:none;filter:none}
+#cf-v3 .ghost{display:inline-flex;align-items:center;justify-content:center;
+  gap:var(--s1);min-height:var(--hit);padding:0 var(--s3);
+  border-radius:var(--r-full);border:1px solid var(--line);
+  font-size:11.5px;font-weight:550;color:var(--fg-2);white-space:nowrap;
+  flex:0 0 auto;transition:all var(--dur) var(--ease)}
+#cf-v3 .ghost:hover{border-color:var(--brand-line);color:var(--brand);
+  background:var(--brand-soft)}
+#cf-v3 .ghost:active{transform:translateY(1px)}
+#cf-v3 .icon{width:var(--hit);padding:0;justify-content:center}
+
+/* ---------------- 工具栏 ---------------- */
+#cf-v3 .toolbar{display:flex;align-items:center;gap:max(var(--s1),8px);
+  padding:var(--s2) var(--s3);flex:none;
+  background:var(--surface-2);border-top:1px solid var(--line-soft)}
+#cf-v3 .tb{min-width:var(--hit);height:var(--hit);padding:0 var(--s1);
+  display:grid;place-items:center;border-radius:var(--r-sm);
+  color:var(--fg-2);flex:none;font-size:12px;
+  transition:all var(--dur) var(--ease)}
+#cf-v3 .tb:hover{background:var(--surface-3);color:var(--fg)}
+/* UI_FIX：破坏性按钮悬停给危险色；与相邻按钮多留一点距离，降低误触。
+   （UI 评审：清空历史与「设置」紧邻、同色同权重，无危险提示。） */
+#cf-v3 .tb.danger:hover{color:var(--err);border-color:var(--err);
+  background:color-mix(in srgb,var(--err) 12%,transparent)}
+#cf-v3 .tb.danger{margin-left:4px}
+/* 竖向分隔线：把「视图模式 / 页面操作 / 破坏性+设置」三组分开 */
+#cf-v3 .tbsep{width:1px;height:20px;flex:none;background:var(--line);
+  margin-inline:2px;align-self:center}
+#cf-v3 .tb[aria-pressed="true"]{background:color-mix(in srgb,var(--brand) 24%,var(--surface));
+  color:var(--fg)}
+/* 内联 SVG 图标：尺寸/线宽/端点/连接全部由这里接管。
+   这是换成 SVG 的全部意义 —— Unicode 符号的最终字形由**系统字体**决定，
+   同一份代码在别的机器上会变成别的样子（实测 ⌸ 被 fallback 成彩色 emoji、
+   ⎇ 渲染成汉字「文」），而 SVG 跨平台一致。 */
+#cf-v3 .tb svg{width:17px;height:17px;display:block;
+  fill:none;stroke:currentColor;stroke-width:1.5;
+  stroke-linecap:round;stroke-linejoin:round}
+#cf-v3 .tb[aria-pressed="true"] svg{stroke-width:1.9}
+
+/* ★ 竞品同款底栏（用户指令）：[⚙][状态条][🕐][📁][🗑][│][▮] 圆角方钮 + 描边图标 */
+#cf-v3 .tbs{flex:1;min-width:0;height:34px;display:flex;align-items:center;
+  padding:0 14px;border-radius:10px;background:var(--surface);
+  border:1px solid var(--line-soft);color:var(--fg-2);font-size:12px;font-weight:500;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none;
+  transition:all var(--dur) var(--ease)}
+#cf-v3 .tbs:hover{color:var(--fg)}
+#cf-v3 .tb{background:var(--surface);border:1px solid var(--line-soft);border-radius:10px}
+#cf-v3 .tb:hover{background:var(--surface-3);border-color:var(--line)}
+#cf-v3 .tb:active{transform:translateY(1px)}
+/* ★ 设置进面板（用户指令：不新开标签，在视频页面板内操作）：覆盖层 + 返回/关闭顶栏 */
+#cf-setwrap{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;
+  background:var(--surface-2,#fff)}
+#cf-setwrap .sw-bar{display:flex;align-items:center;gap:8px;flex:none;
+  padding:8px 10px;border-bottom:1px solid var(--line-soft,#e3e3e3);
+  background:var(--surface-2,#f4f4f4)}
+#cf-setwrap .sw-t{font-size:13px;font-weight:600;color:var(--fg,#222);flex:1;text-align:center}
+#cf-setwrap .sw-btn{width:32px;height:32px;flex:none;border-radius:9px;display:grid;place-items:center;
+  border:1px solid var(--line-soft,#ddd);background:var(--surface,#fff);
+  color:var(--fg-2,#444);font-size:15px;line-height:1;cursor:pointer;
+  transition:all var(--dur,.15s) ease}
+#cf-setwrap .sw-btn:hover{background:var(--surface-3,#e9e9e9);color:var(--fg,#111)}
+#cf-setwrap .sw-btn:active{transform:translateY(1px)}
+#cf-setwrap .sw-btn:focus-visible{outline:2px solid #6d7cff;outline-offset:2px}
+#cf-setwrap .sw-frame{flex:1;min-height:0;width:100%;border:0;background:transparent}
+
+/* ★ 字幕条（有字幕时自动显示在行下方）：语言 × 格式 × Download。
+   排版评审（用户：「排版很丑」）：原来三个控件都被 flex:1 拉成大空盒、又高又亮，
+   抢了主下载按钮的视觉。现在改为**紧凑次级样式**：小尺寸、次要配色、左图标点题。 */
+#cf-v3 .subbar{display:flex;align-items:center;gap:6px;margin:0 var(--s3) 8px;
+  padding:0;border:0;background:transparent}
+#cf-v3 .sb-ico{display:grid;place-items:center;width:20px;height:20px;flex:none;color:var(--fg-3)}
+#cf-v3 .sb-ico svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;
+  stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#cf-v3 .sb-sel{flex:0 1 auto;min-width:0;max-width:44%;height:26px;padding:0 6px;
+  border-radius:6px;border:1px solid var(--line-soft);background:var(--surface-2);
+  color:var(--fg-2);font-size:11.5px;line-height:1;transition:all var(--dur) var(--ease)}
+#cf-v3 .sb-sel:hover{border-color:var(--line);color:var(--fg)}
+#cf-v3 .sb-dl{height:26px;padding:0 10px;border-radius:6px;border:1px solid var(--line-soft);
+  background:var(--surface-2);color:var(--fg);font-size:11.5px;font-weight:600;flex:none;
+  cursor:pointer;transition:all var(--dur) var(--ease)}
+#cf-v3 .sb-dl:hover{background:var(--surface-3);border-color:var(--line)}
+#cf-v3 .sb-dl:disabled{opacity:.6;cursor:default}
+#cf-v3 .mini.on{background:color-mix(in srgb,var(--brand) 24%,var(--surface));color:var(--fg)}
+#cf-v3 .mini svg{width:16px;height:16px;display:block;
+  fill:none;stroke:currentColor;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round}
+#cf-v3 .empty-ico svg{width:22px;height:22px;display:block;
+  fill:none;stroke:currentColor;stroke-width:1.5;
+  stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------------- 缩略图 ---------------- */
+#cf-v3 .thumb{position:relative;background:var(--surface-3);flex:none;
+  overflow:hidden;border-radius:var(--r-sm);
+  box-shadow:inset 0 0 0 1px light-dark(rgba(0,0,0,.06),rgba(255,255,255,.06))}
+#cf-v3 .thumb::before{content:"";position:absolute;inset:0;
+  background:linear-gradient(115deg,rgba(255,255,255,.14) 0%,transparent 42%,rgba(0,0,0,.18) 100%)}
+#cf-v3 .thumb::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.5))}
+#cf-v3 .thumb img{width:100%;height:100%;object-fit:cover;display:block;
+  position:relative;z-index:1}
+#cf-v3 .t1{background:var(--t1)} #cf-v3 .t2{background:var(--t2)}
+#cf-v3 .t3{background:var(--t3)} #cf-v3 .t4{background:var(--t4)}
+#cf-v3 .item .thumb{grid-row:1/4;grid-column:1;width:64px;height:40px;
+  align-self:center}
+#cf-v3 .pm .thumb{width:34px;height:20px;border-radius:var(--r-xs)}
+/* 通路角标（Stream / Direct）：同一视频有多条通路时，标题、缩略图完全一样，
+   之前只有 8.5px 的角标能区分，识别成本太高。
+   现在把字重和底色都提上来，并留出内边距，让它像一个小标签而不是噪点。 */
+#cf-v3 .thumb .k{position:absolute;right:3px;bottom:3px;z-index:2;
+  background:rgba(0,0,0,.82);color:#fff;font-size:9px;font-weight:800;
+  padding:1px 5px;border-radius:3px;letter-spacing:.04em;
+  font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
+#cf-v3 .thumb .drm{position:absolute;left:3px;top:3px;z-index:2;
+  background:color-mix(in srgb,var(--err) 85%,#000);color:#fff;font-size:8.5px;
+  font-weight:700;padding:0 3px;border-radius:2px;white-space:nowrap}
+
+/* ---------------- 媒体行（视频为中心的一行式布局） ----------------
+   一个视频 = 一行，包含：缩略图 / 标题 / 元信息 / 清晰度 / 下载按钮；
+   下载中就地把进度条 + 速度 + 百分比显示在同一行下面，
+   不再需要独立的「队列区」——操作与反馈同处，最省视线移动。
+
+   边框：用户要求「有线条感」——用可见的 1px 描边 + 内侧高光，
+   而不是之前几乎看不见的 --line-soft 淡边。 */
+#cf-v3 .mlist{display:flex;flex-direction:column;gap:var(--s2);
+  padding:0 var(--s2) var(--s2)}
+#cf-v3 .mrow{position:relative;display:flex;flex-direction:column;gap:var(--s2);
+  padding:var(--s2);border-radius:var(--r-md);min-width:0;
+  background:var(--surface-2);
+  /* 描边 + 轻微外发光，卡片边界一眼可辨。
+     显式 1.5px：--line 解析出来是 0.8px（1px×缩放），在深色背景上偏弱，
+     达不到「有线条感」的效果。 */
+  border:1.5px solid var(--line);
+  box-shadow:0 1px 0 0 light-dark(rgba(255,255,255,.5), rgba(255,255,255,.05)) inset,
+             0 1px 2px light-dark(rgba(18,20,28,.06), rgba(0,0,0,.4));
+  transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+#cf-v3 .mrow:hover{border-color:var(--brand-line);
+  box-shadow:0 1px 0 0 light-dark(rgba(255,255,255,.5), rgba(255,255,255,.06)) inset,
+             0 2px 8px light-dark(rgba(18,20,28,.09), rgba(0,0,0,.5))}
+#cf-v3 .mrow.busy{border-color:var(--brand);
+  background:color-mix(in srgb,var(--brand) 7%,var(--surface-2));
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--brand) 45%,transparent),
+             0 2px 12px -2px color-mix(in srgb,var(--brand) 40%,transparent)}
+#cf-v3 .mrow.done{border-color:color-mix(in srgb,var(--ok) 55%,var(--line))}
+/* DONE_COMPACT（用户：「下载过的…高度做到最小 原来的 1/3」）：
+   已下载的行压成**单行** —— 去掉 64×40 缩略图与元信息行，
+   变成「标题 + [Saved][体积] + 打开文件夹」一行。
+   原高度 ≈ 8(pad)+40(thumb)+8(gap)+20(mdone)+8(pad) ≈ 84px，这里压到 ≈ 31px。
+   ★ 高度真正的约束是 .mini 按钮（基础样式 height:34px）：
+     34+10(pad)+3(border) ≈ 47px，所以必须把它在已完成行里一起缩掉。 */
+#cf-v3 .mrow.done{flex-direction:row;align-items:center;gap:var(--s2);padding:3px var(--s2)}
+#cf-v3 .mrow.done .mhead{flex:1 1 auto;min-width:0;grid-template-columns:minmax(0,1fr)}
+#cf-v3 .mrow.done .mhead .thumb{display:none}
+#cf-v3 .mrow.done .mtxt{gap:0}
+#cf-v3 .mrow.done .mtitle{display:block;font-size:11.5px;line-height:1.25;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  -webkit-line-clamp:unset;overflow-wrap:normal}
+#cf-v3 .mrow.done .mmeta{display:none}
+#cf-v3 .mrow.done .mdone{flex:0 0 auto;gap:6px}
+#cf-v3 .mrow.done .mdone .sp{display:none}
+#cf-v3 .mrow.done .mdone .pill{padding:1px 6px;font-size:9.5px;line-height:1.4}
+#cf-v3 .mrow.done .mdone .mini{min-width:22px;width:22px;height:22px;border-radius:var(--r-sm)}
+#cf-v3 .mrow.done .mdone .mini svg{width:13px;height:13px}
+/* ★ SUBBAR_HIDDEN（用户 2026-10-08：「字幕先隐藏」）：字幕条先不显示。
+   实现保留（buildSubBar / state.subs 探测照常跑，字幕下载功能不受影响），
+   「先」隐藏 —— 要恢复时删掉下面这一行即可。 */
+#cf-v3 .subbar{display:none !important}
+/* ★ ROW_TIGHT（用户：「高度可以再低点」）：普通行再压紧。
+   实测原组成：padding 6×2 + head 40（thumb 40 / 文本 39）+ gap 6 + 操作行 34 + 边框 1.6 ≈ 94px。
+   这里压内边距/间距、缩略图 40→34、操作控件 34→30、元信息字号略降 → ≈83px；
+   标题仍保留两行（若要更矮，把 .mtitle 的 -webkit-line-clamp 改成 1 行，可再省 ≈8px）。 */
+#cf-v3 .mrow{padding:4px;gap:5px}
+#cf-v3 .mrow .mhead{grid-template-columns:56px minmax(0,1fr) auto;gap:6px}
+#cf-v3 .mrow .mhead .thumb{width:56px;height:34px}
+#cf-v3 .mrow .mmeta{font-size:9.5px;line-height:1.3}
+#cf-v3 .mrow .mact{gap:6px}
+#cf-v3 .mrow .qsel,#cf-v3 .mrow .mact .primary{height:30px;min-height:30px}
+#cf-v3 .mrow .mact .mini{height:30px;min-height:30px;min-width:30px}
+/* ★ THUMB_NO_KIND（用户 2026-10-09：「视频缩略图上不要显示 hls」）：
+   缩略图右下角的技术角标（kindOf() 给的 HLS / MPD / AUDIO）一律不显示。
+   只隐藏、不删实现 —— 要恢复删掉这一行即可；DRM 角标（.thumb .drm）不受影响。
+   注：variantKind 在本文件里从未被赋值，所以这个角标实际只会显示 HLS/MPD/AUDIO。 */
+#cf-v3 .thumb .k{display:none !important}
+#cf-v3 .mrow.err{border-color:color-mix(in srgb,var(--err) 55%,var(--line))}
+/* 第一行：缩略图 + 文字 */
+#cf-v3 .mrow .mhead{display:grid;grid-template-columns:64px minmax(0,1fr) auto;
+  gap:var(--s2);align-items:center;min-width:0}
+#cf-v3 .mrow .mhead .thumb{width:64px;height:40px}
+#cf-v3 .mrow .mtxt{min-width:0;display:flex;flex-direction:column;gap:1px}
+/* 标题是可点击改名的按钮：默认就是标题样式，hover 时才显出「可改」的暗示
+   ★ 原来用 padding:1px 3px + margin:-1px -3px + width:calc(100% + 6px) 来做
+     「hover 底色向外溢出」的出血效果。副作用是元素比所在网格列宽 6px，
+     右边缘被 .mrow 裁掉 → -webkit-line-clamp 生成的省略号正好落在被裁的位置，
+     于是长标题变成「切在单词中间且没有省略号」。
+     改用 box-shadow 画外框，宽度保持 100%，省略号就不会被切掉。 */
+/* 标题：改成**单行 + 省略号**。
+   原来用 -webkit-line-clamp:2，实测在真实弹窗里既不换行也不出省略号，
+   直接被裁在单词中间（“…Official Blender Foun”）。单行 + text-overflow 是
+   唯一在各种宽度下都稳定出省略号的写法；完整标题有 title 提示兜底。 */
+#cf-v3 .mrow .mtitle{font-size:12px;font-weight:600;line-height:1.35;
+  display:block;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;
+  text-align:left;cursor:text;border-radius:var(--r-xs);
+  /* padding 1px→3px：高度 20px→24px。这是**可点击**的改名按钮
+     （点标题改下载文件名），20px 低于 24px 的可点击下限，实测 audit-ui
+     「点击热区」维度就是被它扣掉 1 分。上下各留 2px 不影响单行省略号排版。*/
+  border:1px solid transparent;padding:3px;width:100%;min-width:0;
+  background:transparent;
+  box-shadow:0 0 0 0 transparent;
+  transition:background var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+#cf-v3 .mrow .mtitle:hover{background:var(--surface-3);
+  box-shadow:0 0 0 1px var(--line)}
+#cf-v3 .mrow .mtitle::after{content:"✎";font-size:9px;margin-left:4px;
+  opacity:0;transition:opacity var(--dur) var(--ease)}
+#cf-v3 .mrow .mtitle:hover::after{opacity:.65}
+/* 改名输入框 */
+#cf-v3 .mrow .mrename{font-size:12px;font-weight:600;line-height:1.3;
+  padding:1px 3px;margin:-1px -3px;border-radius:var(--r-xs);
+  border:1px solid var(--brand);background:var(--surface);
+  color:var(--fg);width:calc(100% + 6px);min-width:0}
+#cf-v3 .mrow .mrename:focus{outline:none;box-shadow:0 0 0 2px var(--brand-soft)}
+/* 通路徽章（标题后的「Stream 1/2」）：把「同一视频的另一条来源」放到视线主路径上。
+   之前只有缩略图角标能区分，两张卡片标题一模一样，用户第一反应是「重复了」。 */
+#cf-v3 .mrow .mtag{display:inline-flex;align-items:center;flex:none;
+  margin-left:6px;padding:0 5px;height:15px;border-radius:var(--r-full);
+  font-size:9px;font-weight:700;line-height:1;letter-spacing:.03em;
+  vertical-align:1px;white-space:nowrap;
+  color:var(--brand);background:var(--brand-soft);
+  border:1px solid var(--brand-line)}
+#cf-v3 .mrow .mmeta{font-size:10px;color:var(--fg-3);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:var(--s1);
+  min-width:0}
+/* 通路差异信息优先级低：空间不够时先被裁掉，而不是把站点/时长挤没 */
+#cf-v3 .mrow .mmeta .same,
+#cf-v3 .mrow .mmeta .hi{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* ★ 省略号必须按**优先级**分配，不能每段平分。
+     踩过的坑：给所有 span 一刀切加 ellipsis + flex:0 1 auto 之后，空间不足时
+     每一段都被压成两三个字母 —— 「www.youtube.com · 10:35 · V… · Sa… · Str… · up…」
+     比原来的硬切更难读（硬切至少前几个词是完整的）。
+     正确做法：站点/时长/类型是必读信息，**永不压缩**；补充信息
+     （Same video / up to 8K / 31 qualities）用很高的 shrink 系数，
+     空间不够时优先被压掉，压没了整段消失而不是变成 "Sa…"。 */
+#cf-v3 .mrow .mmeta > span:not(.sep){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 通路徽章：放在 meta 行最前面（那几段 flex:none，裁不掉）。
+   放末尾会被 pruneMeta 当补充信息整段撤掉，放标题后会被 .mtitle 挤掉 —— 都试过。
+   ★ 必须显式 width:fit-content + flex:0 0 auto：徽章是 .mmeta 的 flex item，
+     不锁死宽度会被拉成横跨整行的一条紫带（试过，很丑）。 */
+#cf-v3 .mrow .mmeta .mtag{flex:0 0 auto;width:fit-content;align-self:center;
+  overflow:visible;text-overflow:clip;
+  display:inline-flex;align-items:center;padding:0 5px;height:14px;
+  border-radius:var(--r-full);font-size:9px;font-weight:700;
+  letter-spacing:.03em;line-height:1;white-space:nowrap;
+  color:var(--brand);background:var(--brand-soft);
+  border:1px solid var(--brand-line)}
+/* 必读：站点 · 时长 · 类型 —— flex-shrink:0 */
+#cf-v3 .mrow .mmeta > span:nth-child(1),
+#cf-v3 .mrow .mmeta > span:nth-child(3),
+#cf-v3 .mrow .mmeta > span:nth-child(5){flex:0 0 auto}
+/* 补充信息 —— shrink 系数高，空间不足先牺牲它们 */
+#cf-v3 .mrow .mmeta > span.opt{flex:0 100 auto;min-width:0}
+#cf-v3 .mrow .mmeta > span.opt.off{display:none}
+#cf-v3 .mrow .mmeta > span:nth-child(1),
+#cf-v3 .mrow .mmeta > span:nth-child(3){flex:none}
+#cf-v3 .mrow .mmeta .sep{opacity:.4;flex:none}
+#cf-v3 .mrow .mmeta .drm{color:var(--err);font-weight:650}
+/* 同一视频的多条通路：把差异标出来，避免用户以为是重复条目
+   （原版 content/panel.js 也是分开列两条，并不合并）
+   ★ 下面两行原来写的是 flex:none，等于 flex:0 0 auto —— 覆盖掉了上面
+     overflow/text-overflow:ellipsis，元素不缩也不出省略号，
+     再被 .mmeta 的 overflow:hidden 一刀切掉 → 屏幕上就是「Direct 1/」
+     这种切在单词中间、没有省略号的硬断（截图评审抓到的）。改回 0 1 auto。 */
+#cf-v3 .mrow .mmeta .same{color:var(--brand);font-weight:600}
+#cf-v3 .mrow .mmeta .hi{color:var(--fg-2);font-weight:600}
+/* 第二行：清晰度 + 下载按钮（未下载时） */
+/* 第二行：清晰度 + 下载按钮 + 并发（未下载时）
+   ★ flex-wrap 必须是 nowrap —— .qsel 是 flex:1 1 auto、base size 取内容宽，
+     换行布局在「分配剩余空间之前」就按 base size 断行，实测 380px 弹窗里
+     .act 宽 346 = qsel 232 + 按钮 106（刚好占满），并发那组 82px 被挤到第二行，
+     高度又回去了。改成 nowrap 后由 .qsel 收缩（min-width:0）让位，三者稳定同排。 */
+#cf-v3 .mrow .mact{display:flex;align-items:center;gap:var(--s2);min-width:0;
+  flex-wrap:nowrap}
+/* 无可用清晰度时的说明文字（替代空下拉框） */
+#cf-v3 .mrow .mnote{font-size:11px;color:var(--fg-3);flex:1 1 auto;min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* min-width 给 64px：nowrap 下 .qsel 是唯一能收缩的项，得保证它不被压到看不清。
+   剩下的宽度由它 flex:1 吃掉，同排的下载按钮和并发控件都 flex:0 0 auto 保持原宽。 */
+#cf-v3 .qsel{flex:1 1 auto;min-width:64px;height:var(--hit);min-height:var(--hit);
+  appearance:none;background:var(--surface-3);border:1px solid var(--line);
+  border-radius:var(--r-full);padding:0 24px 0 var(--s4);font-size:11.5px;
+  font-weight:550;color:var(--fg);cursor:pointer;
+  /* CARET_CURRENTCOLOR：原 caret 是写死 stroke="#888" 的 SVG 背景图，
+     浅色底上对比不足（UI 评审连两轮说「没有下拉指示器」——其实是看不见）。
+     数据 URI 无法继承 currentColor，改用两段 linear-gradient 拼 v 形：
+     颜色随主题/配色走，明暗两档都够清楚。 */
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-repeat:no-repeat;
+  background-position:right 12px center, right 8px center;background-size:4px 4px, 4px 4px;background-repeat:no-repeat;
+  text-overflow:ellipsis}
+#cf-v3 .qsel:hover{border-color:var(--brand-line)}
+#cf-v3 .qsel option{background:var(--surface-3);color:var(--fg)}
+
+/* 下载并发：并入 .mact 那一排，和清晰度下拉、下载按钮同一行。
+   迭代记录（都是实测反馈逼出来的）：
+     v1 工具栏 ⚡ 图标    → 和「历史/文件夹/清空」这类全局动作混在一起
+     v2 视频行下方独立一条 → 380px 弹窗里把卡片撑高，第三行纯属浪费纵向空间
+     v3 一行细条（左标签 / 右下拉）→ 对齐好了但仍然多一行
+     v4（当前）并入 .mact  → 高度回到 v1 之前
+   宽度预算（380px 弹窗）：清晰度下拉 flex:1 吃掉剩余空间，
+   并发这一组只占 ~80px，所以选项文字必须短（「4 路」而不是「4 路 · 推荐」），
+   详细说明挪到 box.title 的悬停提示里。 */
+/* 图标 + 下拉合并成**一个**视觉单元：外层给背景+边框，内层下拉去掉自己的边框。
+   之前图标是纯文本样式、下拉是胶囊边框，两个独立形状并排，
+   看着像「两个可改的地方」，实际它们是同一个设置。 */
+#cf-v3 .mrow .mpar{display:inline-flex;align-items:center;gap:0;flex:0 0 auto;
+  height:var(--hit);padding:0 1px 0 7px;border-radius:var(--r-full);
+  background:var(--surface-3);border:1px solid var(--line);transition:border-color .12s}
+#cf-v3 .mrow .mpar:hover{border-color:var(--brand-line)}
+#cf-v3 .mrow .mpar .lb{display:flex;align-items:center;flex:none;color:var(--fg-3)}
+#cf-v3 .mrow .mpar .lb svg{width:14px;height:14px;display:block;
+  fill:none;stroke:currentColor;stroke-width:1.5;
+  stroke-linecap:round;stroke-linejoin:round}
+#cf-v3 .mrow .parsel{flex:0 0 auto;width:auto;min-width:0;height:calc(var(--hit) - 6px);
+  appearance:none;background:transparent;border:0;
+  border-radius:var(--r-full);padding:0 16px 0 6px;font-size:11px;
+  font-weight:600;color:var(--fg);cursor:pointer;
+  /* CARET_CURRENTCOLOR：.parsel 同样用 currentColor 的 v 形 caret
+     （原 SVG 写死 #888，浅底上看不见）。 */
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-repeat:no-repeat;
+  background-position:right 9px center, right 5px center;background-size:4px 4px, 4px 4px;
+  text-overflow:ellipsis}
+#cf-v3 .mrow .parsel:hover{border-color:var(--brand-line)}
+#cf-v3 .mrow .parsel:focus{outline:none;border-color:var(--brand);
+  box-shadow:0 0 0 2px var(--brand-soft)}
+#cf-v3 .mrow .parsel option{background:var(--surface-3);color:var(--fg);
+  font-weight:500}
+/* 第二行：进度（下载中） */
+#cf-v3 .mrow .mprog{display:flex;flex-direction:column;gap:var(--s1);min-width:0}
+#cf-v3 .mrow .mstat{display:flex;align-items:center;gap:var(--s1);
+  font-size:10px;color:var(--fg-3);min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cf-v3 .mrow .mstat .spd{color:var(--fg-2);font-weight:600;
+  font-variant-numeric:tabular-nums}
+#cf-v3 .mrow .mstat .eta{font-variant-numeric:tabular-nums}
+#cf-v3 .mrow .mstat .sep{opacity:.4;flex:none}
+#cf-v3 .mrow .mbarrow{display:flex;align-items:center;gap:var(--s1);min-width:0}
+#cf-v3 .mrow .mbarrow .prog{flex:1 1 auto;min-width:0}
+#cf-v3 .mrow .mbarrow .pct{font-size:9.5px;font-family:ui-monospace,Consolas,monospace;
+  color:var(--fg-2);flex:none;min-width:32px;text-align:right;
+  font-variant-numeric:tabular-nums}
+/* 已完成 / 失败 */
+#cf-v3 .mrow .mdone{display:flex;align-items:center;gap:var(--s2);min-width:0;
+  font-size:10.5px;color:var(--fg-3)}
+#cf-v3 .mrow .mdone .sp{flex:1 1 auto;min-width:0}
+
+/* ---------------- 「完成」区（常驻底部） ----------------
+   用户要求「完成项目显示在最底部」。它固定在主列表之下、工具栏之上；
+   侧栏高度充裕时默认展开，弹窗空间紧张时默认折叠成一行。 */
+#cf-v3 .dsec-done{
+  border-top:1px solid var(--line-soft);
+  background:var(--surface-2);
+  flex:none;
+  max-height:38vh;                 /* 别把主列表挤没 */
+  display:flex;flex-direction:column;min-height:0;
+}
+#cf-v3 .dsec-done .histlist{
+  flex:1 1 auto;min-height:0;overflow-y:auto;
+}
+#cf-v3 .sect-toggle{
+  width:20px;height:20px;flex:none;
+  display:grid;place-items:center;border-radius:var(--r-xs);
+  color:var(--fg-3);font-size:10px;line-height:1;
+  transition:background var(--dur) var(--ease),color var(--dur) var(--ease);
+}
+#cf-v3 .sect-toggle:hover{background:var(--surface-3);color:var(--fg)}
+#cf-v3 .sect-toggle:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+#cf-v3 .sect{padding-left:var(--s2);padding-right:var(--s2)}
+#cf-v3 .dsec-done .sect .sect-t{color:var(--fg-2)}
+
+/* ---------------- 历史浮层（队列区不再堆历史） ---------------- */
+#cf-v3 .hist{position:absolute;inset:0;z-index:20;background:var(--surface);
+  display:flex;flex-direction:column;min-width:0}
+#cf-v3 .histhead{display:flex;align-items:center;gap:var(--s2);
+  padding:var(--s2) var(--s3);border-bottom:1px solid var(--line-soft);flex:none}
+#cf-v3 .histhead .sect-t{flex:1 1 auto}
+#cf-v3 .histlist{flex:0 1 auto;overflow-y:auto;display:flex;flex-direction:column;
+  gap:5px;padding:var(--s1) var(--s2);
+  /* 最多露 3 条（行高 ≈35px：thumb 25 + 上下 padding 10 + 边框 2），更多在内部滚动。
+     条目变多时这一节向上长，不会把面板撑高。 */
+  max-height:124px}
+/* ★ HIST_FILL（用户 2026-10-08：「历史记录也拉通」）：侧栏里历史视图也要吃掉剩余高度，
+   只有内容真的超出才滚动。原来被两处按死：
+     · #cf-v3 .qsec{flex:none}            —— 容器不长高，下面留一大片空白
+     · #cf-v3 .histlist{max-height:124px} —— 最多露 3 条，滚动条困在 124px 里
+   弹窗模式高度本来就紧（480px），保持原样不动。 */
+html[dockmode="sidebar"] #cf-v3 .qsec{flex:1 1 auto;min-height:0}
+html[dockmode="sidebar"] #cf-v3 .histlist{max-height:none;flex:1 1 auto;min-height:0;overflow-y:auto}
+/* 空状态时不限高 + 收紧留白：
+   固定 124px 的上限会把 .empty-d 的说明文字裁掉一半（实测「…so you can open」断在那），
+   而且空列表占 124px 看起来像「这里本来应该有东西」。
+   ★ .empty 原本带 flex:1 1 auto，在 flex 容器里会把剩余高度全吃掉 ——
+     于是空状态下 COMPLETED 区一路撑到工具栏，中间留出近千像素的空白。
+     空列表不需要「占满」，让它按内容高度收缩。 */
+#cf-v3 .dsec-done .histlist:has(.empty){max-height:none;padding:var(--s2)}
+#cf-v3 .dsec-done .histlist:has(.empty) .empty{
+  flex:0 0 auto;padding:var(--s5) var(--s3);gap:var(--s1)}
+/* 行高压低：缩略图 52×30 → 44×25，内边距 --s2(8px) → 5px，gap --s2 → 6px。
+   历史是次要信息，不该跟主列表的媒体行抢视觉重量。 */
+#cf-v3 .histrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;
+  gap:6px;align-items:center;padding:5px 6px;border-radius:var(--r-sm);
+  background:var(--surface-2);border:1px solid var(--line-soft);min-width:0}
+#cf-v3 .histrow .thumb{width:44px;height:25px}
+#cf-v3 .histrow .t{font-size:11px;font-weight:550;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+#cf-v3 .histrow .s{font-size:9.5px;color:var(--fg-3);margin-top:0;line-height:1.35;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cf-v3 .badge-n{position:absolute;top:2px;right:2px;min-width:14px;height:14px;
+  padding:0 3px;border-radius:7px;background:var(--brand);color:var(--on-accent);
+  font-size:9px;font-weight:700;display:grid;place-items:center;
+  font-variant-numeric:tabular-nums}
+#cf-v3 .tb{position:relative}
+
+/* ---------------- 空态 / 加载 ---------------- */
+#cf-v3 .empty{display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:var(--s2);padding:var(--s6) var(--s4);
+  text-align:center;flex:1 1 auto}
+#cf-v3 .empty[hidden]{display:none!important}
+#cf-v3 .empty-ico{width:44px;height:44px;border-radius:var(--r-lg);
+  display:grid;place-items:center;background:var(--surface-2);
+  color:var(--fg-3);font-size:20px}
+#cf-v3 .empty-t{font-size:13px;font-weight:600}
+#cf-v3 .empty-d{font-size:11.5px;color:var(--fg-3);max-width:270px;line-height:1.6}
+#cf-v3 .skel{height:10px;border-radius:var(--r-xs);background:var(--surface-3);
+  animation:cfPulse 1.2s ease-in-out infinite}
+#cf-v3.is-loading{opacity:.6;pointer-events:none}
+
+/* ---------------- 窄屏（侧栏 320–368px） ---------------- */
+@media (max-width:368px){
+  #cf-v3 .head,#cf-v3 .sect{ padding-inline:var(--s2) }
+  #cf-v3 .qlist,#cf-v3 .pills,#cf-v3 .qpanel,#cf-v3 .foot{ padding-inline:var(--s2) }
+  #cf-v3 .item{grid-template-columns:38px minmax(0,1fr) auto;
+    gap:var(--s1);min-height:54px}
+  #cf-v3 .item .thumb{width:38px;height:24px}
+  #cf-v3 .item .acts .pill{display:none}
+  #cf-v3 .qr{grid-template-columns:42px minmax(0,1fr) 46px;gap:var(--s1)}
+  #cf-v3 .pm{max-width:144px}
+  #cf-v3 .pm .t{font-size:10.5px}
+  #cf-v3 .foot{flex-wrap:wrap;row-gap:var(--s2)}
+  #cf-v3 .foot .meta{flex:1 1 100%;order:3}
+  #cf-v3 .foot .primary{flex:1 1 auto;order:2}
+  #cf-v3 .foot .ghost{order:1}
+  #cf-v3 .toolbar{gap:8px;padding-inline:var(--s2)}
+  #cf-v3 .tb{min-width:34px;height:34px}
+}
+
+/* ---------------- 设置面板按钮统一（audit-settings 实测修）----------------
+   设置面板在 com-settings 的 **shadow root** 里。样式由 injectIntoSettingsShadow()
+   把这份 CSS 搬进 shadow，所以**只能用 :host(...) 选择器** ——
+   `com-settings button` 这种「从宿主往外选」的写法进了 shadow 就选不中
+   （第一版就栽在这：圆角改了一半、高度完全没生效）。
+   :host() 的参数匹配「宿主元素带该 class」，条件与顶层规则一一对应。
+
+   两个实测缺陷（audit-settings 基线 73/100）：
+   ① 点击热区 2/10：语言排序/增删 4 个按钮
+      （button_move_lang_up / _down / button_add_lang / button_remove_lang）
+      原版 padding 只有 6px，实测高 **23px** < 24px 可点击下限。
+   ② 控件一致性 2/10：设置面板按钮高度 26/23 混用、圆角 999px/4px 混用。
+   修法只影响设置面板，不动主面板工具栏（那里的 999px 胶囊圆角是对的）。 */
+:host(.cf-settings-open) button{
+  min-height:26px!important;
+  box-sizing:border-box;
+}
+/* ★ 设置面板是**两层 shadow**：顶层 com-settings + 组件自己的内层。
+     内层的 :host() 指的是**内层宿主**（不带 cf-settings-open），
+     所以上面那条 :host(.cf-settings-open) button 对内层无效 ——
+     实测 4 个语言按钮 min-height 仍是 auto、高 23px。
+     因此内层要用**无条件 button** 选择器兜住（这段 CSS 只会被搬进设置面板的
+     shadow，主面板的按钮在顶层文档里，选不中这里的 button，无副作用）。 */
+:host button{
+  min-height:26px!important;
+  box-sizing:border-box;
+}
+:host(.cf-settings-open) button:not(#button_get_premium):not(#premium_button),
+:host button:not(#button_get_premium):not(#premium_button){
+  border-radius:var(--cf-radius-sm)!important;
+}
+/* 勾选框保持方形，别被上面那条圆角规则抹平 */
+:host(.cf-settings-open) input[type="checkbox"],
+:host(.cf-settings-open) input[type="radio"],
+:host input[type="checkbox"],
+:host input[type="radio"]{
+  border-radius:4px!important;
+}
+/* ★ 同为文本输入却高度/圆角不一致（实测 audit-settings）：
+     input_concurrent_downloads 23px/0px（number 类，原版给了特殊样式）
+     input_subdirectory        26px/999px（text 类）
+   统一成同一档，避免「同一行里两个输入框不一样高」。 */
+:host(.cf-settings-open) input[type="text"],
+:host(.cf-settings-open) input[type="number"],
+:host(.cf-settings-open) input[type="search"],
+:host(.cf-settings-open) input[type="url"],
+:host input[type="text"],
+:host input[type="number"],
+:host input[type="search"],
+:host input[type="url"]{
+  min-height:26px!important;
+  box-sizing:border-box;
+  border-radius:var(--cf-radius-sm)!important;
+}
+/* ★ 上面这条仍压不过原版这条：
+     `:host(.cf-settings-open) input:not([type="checkbox…]) { border-radius: var(--r-full) }`
+     —— 胶囊圆角 999px。它同时命中「下载子目录」文本框，
+     于是同一行的 number 输入框是 6px、这个是 999px，视觉不搭。
+     原版对按钮用胶囊是有意为之，但输入框跟按钮对齐更合理，
+     所以单独把「下载子目录」拉回和其它输入框一致。 */
+:host(.cf-settings-open) input#input_subdirectory,
+:host(.cf-settings-open) input#input_concurrent_downloads{
+  border-radius:var(--cf-radius-sm)!important;
+}
+
+/* ---------------- toast ---------------- */
+#cf-toast{position:fixed;left:50%;bottom:var(--s4,16px);z-index:300;
+  transform:translateX(-50%) translateY(8px);
+  background:#2a2f3c;border:1px solid #3a4152;color:#eef0f7;
+  padding:8px 12px;border-radius:999px;font-size:12px;
+  box-shadow:0 8px 24px -8px rgba(0,0,0,.7);opacity:0;pointer-events:none;
+  white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis;
+  transition:opacity .16s ease,transform .16s ease}
+#cf-toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+</style>
+</head>
+<body>
+<script src="clipforge-site-rules.js"></script>
+<script src="clipforge-site-page.js"></script>
+<script src="clipforge-palette.js"></script>
+<script src="clipforge-ux.js"></script>
+<script src="clipforge-license.js"></script>
+<!-- ★ 平台策略按平台分文件（用户 2026-10-09 要求）：core → 各平台 → 通用兜底 → 再加载面板 -->
+<script src="platforms/core.js"></script>
+<script src="platforms/youtube.js"></script>
+<script src="platforms/tiktok.js"></script>
+<script src="platforms/douyin.js"></script>
+<script src="platforms/facebook.js"></script>
+<script src="platforms/generic.js"></script>
+<link rel="stylesheet" href="clipforge-desktop.css">
+<script src="clipforge-desktop.js"></script>
+<script src="clipforge-batch-ui.js"></script>
+<script src="clipforge-v3-ui.js"></script>
+</body>
+</html>

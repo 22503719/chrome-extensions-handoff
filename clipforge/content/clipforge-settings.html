@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ClipForge Studio — Settings</title>
+<link rel="stylesheet" href="clipforge-theme-a.css">
+<style>
+  /* ★ 明暗模式：这三个壳页面原来**没有** color-scheme 规则，
+     只吃到主题层的 html:root{color-scheme:light dark} 兜底，
+     于是设置里选「深色/浅色」在这两页完全不生效（实测 scheme 恒为 light dark）。
+     提到 html:root[theme=…] 并加 !important，保证压过主题层。 */
+html:root { color-scheme: light dark; }
+html:root[theme="dark"] { color-scheme: dark !important; }
+html:root[theme="light"] { color-scheme: light !important; }
+  *, *::before, *::after { box-sizing: border-box }
+  * { margin: 0 }
+  body {
+    font: 13px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--cf-ink); background: var(--cf-surface);
+    padding: 22px 18px 40px; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 620px; margin: 0 auto }
+  h1 { font-size: 17px; font-weight: 640; letter-spacing: .2px; margin-bottom: 3px }
+  .sub { color: var(--cf-ink-dim); font-size: 12px; margin-bottom: 20px }
+  section {
+    border: 1px solid var(--cf-hairline); border-radius: var(--cf-radius);
+    background: var(--cf-surface-2); padding: 13px 15px; margin-bottom: 12px;
+  }
+  h2 { font-size: 11px; font-weight: 660; text-transform: uppercase;
+       letter-spacing: .07em; color: var(--cf-ink-dim); margin-bottom: 10px }
+  .row { display: flex; align-items: center; gap: 12px; padding: 7px 0 }
+  .row + .row { border-top: 1px solid var(--cf-hairline) }
+  .row .k { flex: 1 1 auto; min-width: 0 }
+  .row .k b { font-weight: 560; font-size: 12.5px; display: block }
+  .row .k small { color: var(--cf-ink-dim); font-size: 11px }
+  .seg { display: inline-flex; border: 1px solid var(--cf-hairline);
+         border-radius: var(--cf-radius); overflow: hidden; flex: none }
+  .seg button {
+    font: inherit; font-size: 11.5px; padding: 5px 11px; border: 0; cursor: pointer;
+    background: transparent; color: var(--cf-ink-dim);
+  }
+  .seg button + button { border-left: 1px solid var(--cf-hairline) }
+  .seg button[aria-pressed="true"] { background: var(--cf-accent); color: #fff }
+  .sw { display: flex; gap: 8px; flex-wrap: wrap }
+  .sw button {
+    font: inherit; font-size: 11.5px; padding: 5px 12px; cursor: pointer;
+    border: 1px solid var(--cf-hairline); border-radius: var(--cf-radius);
+    background: var(--cf-surface); color: var(--cf-ink);
+  }
+  .sw button[aria-pressed="true"] { border-color: var(--cf-accent); color: var(--cf-accent) }
+  .btn {
+    font: inherit; font-size: 12px; padding: 6px 13px; cursor: pointer;
+    border: 1px solid var(--cf-hairline); border-radius: var(--cf-radius);
+    background: var(--cf-surface); color: var(--cf-ink); flex: none;
+  }
+  .btn.primary { background: var(--cf-accent); border-color: var(--cf-accent); color: #fff; font-weight: 560 }
+  .btn:disabled { opacity: .5; cursor: default }
+  input[type=number] {
+    font: inherit; font-size: 12px; width: 64px; padding: 5px 7px; text-align: center;
+    border: 1px solid var(--cf-hairline); border-radius: var(--cf-radius);
+    background: var(--cf-surface); color: var(--cf-ink);
+  }
+  .note { font-size: 11px; color: var(--cf-ink-dim); margin-top: 8px; line-height: 1.6 }
+  footer { margin-top: 20px; font-size: 11px; color: var(--cf-ink-dim); line-height: 1.7 }
+  .pill { font-size: 10.5px; padding: 1px 7px; border-radius: var(--cf-radius-full);
+          border: 1px solid var(--cf-hairline); color: var(--cf-ink-dim); margin-left: 6px }
+  .pill.ok { border-color: var(--cf-accent); color: var(--cf-accent) }
+
+  /* ★ NARROW_FIX（用户截图：面板内设置页右侧被裁）：
+     本页按「全宽独立页」设计 —— .row 不换行、控件 flex:none，
+     塞进面板内 iframe（实测 ~337px 宽）后按钮组 / 输入框 / 按钮横向溢出、右边被裁。
+     做法：.row 允许换行；窄容器下文案独占一行、控件铺满一行并允许收缩。 */
+  .row { flex-wrap: wrap }
+  .row .seg, .row .sw, .row .btn, .row input[type=number], .row .pill { min-width: 0 }
+  @media (max-width: 430px) {
+    body { padding: 14px 12px 28px }
+    .row { gap: 8px }
+    .row .k { flex: 1 1 100% }
+    .seg { display: flex; width: 100% }
+    .seg button { flex: 1 1 0; padding: 6px 8px }
+    .sw { width: 100% }
+    .sw button { flex: 1 1 auto }
+    .row .btn { flex: 1 1 auto }
+    input[type=number] { width: 100%; max-width: 140px }
+  }
+  input[type=text] { box-sizing:border-box; font:inherit; padding:7px 9px; border:1px solid var(--cf-hairline); border-radius:var(--cf-radius); background:var(--cf-surface); color:var(--cf-ink); width:100%; }
+  summary {cursor:pointer;color:var(--cf-ink-dim);padding:6px 0}
+  :focus-visible {outline:2px solid var(--cf-accent);outline-offset:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ClipForge Studio</h1>
+  <div class="sub">Settings</div>
+
+  <section>
+    <h2>Appearance</h2>
+    <div class="row">
+      <div class="k"><b>Theme mode</b><small>Follow the system, or force dark / light</small></div>
+      <div class="seg" id="theme"></div>
+    </div>
+    <div class="row">
+      <div class="k"><b>Palette</b><small>Panel accent color</small></div>
+      <div class="sw" id="palette"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Downloads</h2>
+    <details><summary>Advanced download options</summary><div class="row">
+      <div class="k"><b><label for="par">Parallel connections</label></b><small>How many fragments to fetch at once (1–16). Lower is steadier on weak networks.</small></div>
+      <input type="number" id="par" min="1" max="16" step="1">
+    </div></details>
+    <div class="row">
+      <div class="k"><b><label for="subdir">Download subfolder</label></b><small>Optional folder inside Downloads. Leave empty to use Downloads.</small></div>
+      <input type="text" id="subdir" maxlength="40" placeholder="e.g. ClipForge" list="subdirList" autocomplete="off">
+      <datalist id="subdirList"></datalist>
+    </div>
+    <div class="row">
+      <div class="k"><b>Choose folder each time</b><small>Choose a destination before each file is saved.</small></div>
+      <div class="seg" id="saveas"></div>
+    </div>
+<div class="row">
+      <div class="k"><b>Download folder</b><small>Open your browser’s download folder.</small></div>
+      <button class="btn" id="folder">Open folder</button>
+    </div>
+    <div class="row">
+      <div class="k"><b>Batch downloads</b><small>Download this page’s parts or enter a list of video URLs.</small></div>
+      <button class="btn" id="batch">Batch download</button>
+    </div>
+    <div class="row">
+      <div class="k"><b>Clear completed</b><small>Clear completed ClipForge entries. Saved files are kept.</small></div>
+      <button class="btn" id="clear">Clear</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Plan</h2>
+    <div class="row">
+      <div class="k"><b>Current plan</b><small id="planNote">—</small></div>
+      <span id="planPill" class="pill">…</span>
+      <button class="btn primary" id="upgrade">Upgrade</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Site updates</h2>
+    <div class="row">
+      <div class="k"><b>Rules version</b><small id="rulesNote">Checking update status…</small></div>
+      <span id="rulesPill" class="pill">…</span>
+      <button class="btn" id="reload">Refresh</button>
+    </div>
+    <div class="note">Site compatibility updates are checked automatically. Refresh to check now.</div>
+  </section>
+
+  <section>
+    <h2>Extension updates</h2>
+    <div class="row">
+      <div class="k"><b>Installed version</b><small id="extensionUpdateVersion">Checking…</small></div>
+      <button class="btn" id="extensionUpdateCheck" type="button">Check for updates</button>
+    </div>
+    <div class="note" id="extensionUpdateStatus" role="status" aria-live="polite">Store installations receive code updates from the browser. ZIP installations must be updated manually.</div>
+  </section>
+
+  <footer>
+    ClipForge Studio <span id="ver" class="pill">…</span><br>
+    This extension is an independent product. It is not affiliated with, endorsed by or
+    connected to YouTube, TikTok, Douyin, Bilibili, Vimeo or any other platform.
+    Please only download content you have the right to download.
+  </footer>
+</div>
+<script src="clipforge-site-rules.js"></script>
+<script src="clipforge-palette.js"></script>
+<script src="clipforge-ux.js"></script>
+<script src="clipforge-license.js"></script>
+<script src="clipforge-settings.js"></script>
+</body>
+</html>

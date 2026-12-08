@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your plan · ClipForge Studio</title>
+<link rel="stylesheet" href="clipforge-theme-a.css">
+<style>
+html:root{color-scheme:light dark}html:root[theme=dark]{color-scheme:dark}html:root[theme=light]{color-scheme:light}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:var(--cf-surface);color:var(--cf-ink);font:14px/1.6 system-ui,sans-serif}
+.wrap{max-width:840px;margin:auto;padding:28px 20px 48px}h1{font-size:24px;margin:0 0 6px}h2{font-size:17px;margin:0 0 12px}p{margin:8px 0}.sub,.note{color:var(--cf-ink-dim)}.sub{margin-bottom:22px}
+.card,.plan{background:var(--cf-surface-2);border:1px solid var(--cf-hairline);border-radius:var(--cf-radius);padding:20px;margin-bottom:20px}.status{display:inline-block;font-weight:650;color:var(--cf-accent);padding:4px 10px;border:1px solid var(--cf-hairline);border-radius:var(--cf-radius);margin-bottom:8px}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.plan{margin:0;display:flex;flex-direction:column;gap:10px}.plan p{flex:1;margin:0;color:var(--cf-ink-dim)}.plans+h2{margin-top:24px}.plan h2{margin:0}.note{font-size:12px;margin:12px 0 24px}
+button{font:inherit;cursor:pointer;border:1px solid var(--cf-hairline);border-radius:var(--cf-radius);padding:10px 14px;background:var(--cf-surface);color:var(--cf-ink)}.primary{background:var(--cf-accent);color:light-dark(#fff,#07151a);border-color:var(--cf-accent)}button:disabled{opacity:.5;cursor:wait}button:focus-visible,input:focus-visible{outline:2px solid var(--cf-accent);outline-offset:3px}
+.row{display:flex;gap:10px;flex-wrap:wrap}input{font:14px ui-monospace,monospace;min-width:0;flex:1;padding:11px 12px;border:1px solid var(--cf-hairline);border-radius:var(--cf-radius);background:var(--cf-surface);color:var(--cf-ink)}label{display:block;margin-bottom:8px}.msg{min-height:24px;margin-top:12px}.err{color:light-dark(#b91c1c,#ffb3a7)}.ok{color:light-dark(#15803d,#4ade80)}
+a.action-link{display:inline-flex;align-items:center;justify-content:center;font:inherit;text-decoration:none;cursor:pointer;border:1px solid var(--cf-hairline);border-radius:var(--cf-radius);padding:10px 14px;background:var(--cf-surface);color:var(--cf-ink)}a.action-link:focus-visible{outline:2px solid var(--cf-accent);outline-offset:3px}a.action-link.primary{background:var(--cf-accent);color:light-dark(#fff,#07151a);border-color:var(--cf-accent)}.support-copy{color:var(--cf-ink-dim);font-size:13px}.restore-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.restore-form label{margin:0}.restore-form input{width:100%;margin-top:5px}.restore-form .row{grid-column:1/-1}
+table{border-collapse:collapse;width:100%;margin:24px 0}th,td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--cf-hairline)}th{color:var(--cf-ink-dim)}td:not(:first-child),th:not(:first-child){text-align:center}ul{margin:8px 0;padding-left:22px}li{margin:6px 0}footer{font-size:12px;color:var(--cf-ink-dim);margin-top:24px}
+@media(max-width:620px){.plans{grid-template-columns:1fr}.wrap{padding:20px 14px}.card,.plan{padding:16px}.row input{flex-basis:100%}.row button,.row a{flex:1}.restore-form{grid-template-columns:1fr}th,td{font-size:12px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>Your plan</h1><p id="sub" class="sub">Checking your access…</p>
+<section class="card"><span id="status" class="status">Checking…</span><p id="accessNote"></p><button id="restoreGo">Check this installation</button> <button id="pricingGo" hidden>View renewal options</button></section>
+<section class="card" id="restorePurchase" hidden><h2>Restore a purchase on another device</h2><p class="support-copy">Enter the purchase email and, if available, the order reference. This prepares an email to support; it does not send your installation ID.</p><form id="restoreRequestForm" class="restore-form">
+  <label for="purchaseEmail">Purchase email<input id="purchaseEmail" type="email" autocomplete="email" required></label>
+  <label for="orderRef">Order reference (optional)<input id="orderRef" type="text" autocomplete="off"></label>
+  <div class="row"><button class="primary" id="prepareRestoreRequest" type="submit">Prepare recovery email</button><a class="action-link" id="restoreRequestMail" hidden>Open email app and send request</a></div>
+</form></section>
+<section class="card" id="billingSupport" hidden><h2>Billing help</h2><p class="support-copy">Billing requests are handled by support. Include the purchase email and order reference so they can find your payment.</p><div class="row">
+  <a class="action-link" id="manageSubscription" href="mailto:zhaoheng588@gmail.com?subject=ClipForge%20Studio%20subscription%20management&amp;body=Please%20include%20your%20purchase%20email%20and%20order%20reference.">Manage subscription</a>
+  <a class="action-link" id="requestCancellation" href="mailto:zhaoheng588@gmail.com?subject=ClipForge%20Studio%20cancellation%20request&amp;body=Please%20include%20your%20purchase%20email%20and%20order%20reference.">Request cancellation</a>
+  <a class="action-link" id="requestRefund" href="mailto:zhaoheng588@gmail.com?subject=ClipForge%20Studio%20refund%20request&amp;body=Please%20include%20your%20purchase%20email%20and%20order%20reference.">Request a refund</a>
+</div></section>
+<section id="included" class="card" hidden><h2>Included features</h2><ul><li>Downloads from supported video sites</li><li>Subtitle export to TXT, SRT and VTT</li><li>Video and audio merging</li><li>Batch URL queues</li></ul></section>
+<div class="plans" id="plans" hidden>
+<section class="plan"><h2>Monthly</h2><p>Monthly billing. See the current price and terms at checkout.</p><button data-plan="monthly">View monthly pricing</button></section>
+<section class="plan"><h2>Yearly</h2><p>One year of PRO access. See the current price at checkout.</p><button class="primary" data-plan="yearly">View yearly pricing</button></section>
+<section class="plan"><h2>Lifetime</h2><p>One-time payment. See the current price and terms at checkout.</p><button data-plan="lifetime">View lifetime pricing</button></section>
+</div><p class="note" id="pricingNote" hidden>Prices and billing terms are shown at checkout before you pay. ClipForge does not handle your card details.</p>
+<table id="comparison" hidden><thead><tr><th>Feature</th><th>Free</th><th>PRO</th></tr></thead><tbody><tr><td>Standard downloads</td><td>✓</td><td>✓</td></tr><tr><td>Subtitles and audio/video merge</td><td>✓</td><td>✓</td></tr><tr><td>Batch URL queues</td><td>—</td><td>✓</td></tr></tbody></table>
+<section class="card" id="activation" hidden><h2>Have an activation code?</h2><label for="code">Activation code</label><div class="row"><input id="code" placeholder="YTT1.xxxxx.yyyyy" spellcheck="false" autocomplete="off"><button class="primary" id="actGo">Activate</button></div><button id="clearGo" hidden style="margin-top:12px">Remove license</button></section>
+<p id="msg" class="msg" role="status" aria-live="polite"></p>
+<footer>ClipForge Studio is an independent product and is not affiliated with the supported video platforms. Only download content you have the right to save.</footer>
+</main>
+<script src="clipforge-palette.js"></script><script src="clipforge-license.js"></script><script src="clipforge-membership.js"></script>
+</body></html>

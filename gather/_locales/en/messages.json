@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "Gather — Save & Organize ChatGPT & Gemini Chats",
+    "description": "Extension name. Not affiliated with OpenAI or Google."
+  },
+  "extDescription": {
+    "message": "Save, organize, search, and export your ChatGPT and Gemini conversations locally in your browser — 100% private and free.",
+    "description": "Extension description (natural prose, zero keyword stuffing, <=132 chars)."
+  },
+  "cmdOpen": {
+    "message": "Open Gather",
+    "description": "Keyboard shortcut description for opening the side panel."
+  },
+  "cmdExportCurrent": {
+    "message": "Export current conversation",
+    "description": "Keyboard shortcut description for exporting the active chat."
+  }
+}
